@@ -12,6 +12,11 @@ WORKDIR /src
 # Gradle wrapper + build files first for better layer caching.
 COPY gradle/ gradle/
 COPY gradlew build.gradle settings.gradle gradle.properties ./
+# settings.gradle includes four subprojects. The root build uses the first two. The last two only need to exist.
+COPY allure-plugin-api/ allure-plugin-api/
+COPY allure-generator/ allure-generator/
+COPY allure-server-junit/ allure-server-junit/
+COPY allure-server-gradle-plugin/ allure-server-gradle-plugin/
 
 # Sources last — source changes should not bust the Gradle dependency cache.
 COPY src/ src/

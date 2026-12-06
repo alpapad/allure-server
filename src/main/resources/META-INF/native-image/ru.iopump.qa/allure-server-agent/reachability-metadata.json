@@ -79,6 +79,9 @@
       "type": "com.fasterxml.jackson.annotation.JsonIgnore"
     },
     {
+      "type": "com.fasterxml.jackson.annotation.JsonIgnoreProperties"
+    },
+    {
       "type": "com.fasterxml.jackson.core.JsonGenerator"
     },
     {
@@ -577,6 +580,19 @@
     },
     {
       "type": "gg.jte.generated.precompiled.results.JteindexGenerated",
+      "methods": [
+        {
+          "name": "renderMap",
+          "parameterTypes": [
+            "gg.jte.html.HtmlTemplateOutput",
+            "gg.jte.html.HtmlInterceptor",
+            "java.util.Map"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "gg.jte.generated.precompiled.runs.JteindexGenerated",
       "methods": [
         {
           "name": "renderMap",
@@ -4315,6 +4331,27 @@
       ]
     },
     {
+      "type": "jakarta.validation.constraints.Min",
+      "methods": [
+        {
+          "name": "groups",
+          "parameterTypes": []
+        },
+        {
+          "name": "message",
+          "parameterTypes": []
+        },
+        {
+          "name": "payload",
+          "parameterTypes": []
+        },
+        {
+          "name": "value",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "jakarta.validation.constraints.NotBlank",
       "methods": [
         {
@@ -5781,6 +5818,224 @@
       "type": "org.eclipse.persistence.jpa.JpaEntityManagerFactory"
     },
     {
+      "type": "org.flywaydb.core.api.migration.baseline.BaselineAppliedMigration"
+    },
+    {
+      "type": "org.flywaydb.core.api.migration.baseline.BaselineMigrationConfigurationExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getBaselineMigrationPrefix",
+          "parameterTypes": []
+        },
+        {
+          "name": "setBaselineMigrationPrefix",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.core.api.migration.baseline.BaselineMigrationResolver"
+    },
+    {
+      "type": "org.flywaydb.core.api.migration.baseline.BaselineResourceTypeProvider"
+    },
+    {
+      "type": "org.flywaydb.core.extensibility.ConfigurationExtension"
+    },
+    {
+      "type": "org.flywaydb.core.extensibility.Plugin"
+    },
+    {
+      "type": "org.flywaydb.core.internal.NullFlywayTelemetryManager"
+    },
+    {
+      "type": "org.flywaydb.core.internal.configuration.resolvers.EnvironmentProvisionerNone"
+    },
+    {
+      "type": "org.flywaydb.core.internal.configuration.resolvers.EnvironmentVariableResolver"
+    },
+    {
+      "type": "org.flywaydb.core.internal.configuration.resolvers.PlaceholderPropertyResolver"
+    },
+    {
+      "type": "org.flywaydb.core.internal.database.base.TestContainersDatabaseType"
+    },
+    {
+      "type": "org.flywaydb.core.internal.database.h2.H2DatabaseType"
+    },
+    {
+      "type": "org.flywaydb.core.internal.database.sqlite.SQLiteDatabaseType"
+    },
+    {
+      "type": "org.flywaydb.core.internal.logging.slf4j.Slf4jLogCreator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.AuthCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.AwsSecretsManagerSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.CheckCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.CherryPickConfigurationExtensionStub",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.CherryPickSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DeployCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DiffCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DiffTextCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DryRunConfigurationExtensionStub",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.DryRunSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.ErrorOverrideInitializerStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.ErrorOverridesSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.GenerateCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.LicenseSupportStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.LicensingConfigurationExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.ModelCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.OfflinePermitConfigurationExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.PATTokenConfigurationExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.PrepareCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.ShouldExecuteEvaluatorStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.proprietaryStubs.UndoCommandExtensionStub"
+    },
+    {
+      "type": "org.flywaydb.core.internal.publishing.PublishingConfigurationExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "isCheckDriftOnMigrate",
+          "parameterTypes": []
+        },
+        {
+          "name": "isPublishResult",
+          "parameterTypes": []
+        },
+        {
+          "name": "setCheckDriftOnMigrate",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setPublishResult",
+          "parameterTypes": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.core.internal.resource.CoreResourceTypeProvider"
+    },
+    {
+      "type": "org.flywaydb.core.internal.scanner.classpath.ClasspathLocationHandlerImpl"
+    },
+    {
+      "type": "org.flywaydb.core.internal.scanner.filesystem.FilesystemLocationHandler"
+    },
+    {
+      "type": "org.flywaydb.core.internal.schemahistory.BaseAppliedMigration"
+    },
+    {
+      "type": "org.flywaydb.database.cockroachdb.CockroachDBDatabaseType"
+    },
+    {
+      "type": "org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTransactional",
+          "parameterTypes": []
+        },
+        {
+          "name": "isTransactionalLock",
+          "parameterTypes": []
+        },
+        {
+          "name": "setTransactional",
+          "parameterTypes": [
+            "org.flywaydb.database.postgresql.TransactionalModel"
+          ]
+        },
+        {
+          "name": "setTransactionalLock",
+          "parameterTypes": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.flywaydb.database.postgresql.PostgreSQLDatabaseType"
+    },
+    {
+      "type": "org.flywaydb.database.postgresql.TransactionalModel"
+    },
+    {
       "type": "org.graalvm.nativeimage.ImageInfo",
       "methods": [
         {
@@ -5809,6 +6064,64 @@
       "fields": [
         {
           "name": "page"
+        }
+      ]
+    },
+    {
+      "type": "org.h2.mvstore.db.LobStorageMap$BlobMeta$Type",
+      "fields": [
+        {
+          "name": "INSTANCE"
+        }
+      ]
+    },
+    {
+      "type": "org.h2.mvstore.db.LobStorageMap$BlobReference$Type",
+      "fields": [
+        {
+          "name": "INSTANCE"
+        }
+      ]
+    },
+    {
+      "type": "org.h2.mvstore.db.NullValueDataType",
+      "fields": [
+        {
+          "name": "INSTANCE"
+        }
+      ]
+    },
+    {
+      "type": "org.h2.mvstore.db.RowDataType$Factory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.h2.mvstore.tx.VersionedValueType$Factory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.h2.mvstore.type.ByteArrayDataType",
+      "fields": [
+        {
+          "name": "INSTANCE"
+        }
+      ]
+    },
+    {
+      "type": "org.h2.mvstore.type.LongDataType",
+      "fields": [
+        {
+          "name": "INSTANCE"
         }
       ]
     },
@@ -5900,6 +6213,23 @@
       "type": "org.hibernate.Session",
       "methods": [
         {
+          "name": "clear",
+          "parameterTypes": []
+        },
+        {
+          "name": "createNativeQuery",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "createQuery",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.Class"
+          ]
+        },
+        {
           "name": "createQuery",
           "parameterTypes": [
             "java.lang.String"
@@ -5911,6 +6241,12 @@
         },
         {
           "name": "merge",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "persist",
           "parameterTypes": [
             "java.lang.Object"
           ]
@@ -7660,6 +7996,30 @@
       ]
     },
     {
+      "type": "org.hibernate.boot.models.annotations.internal.EmbeddableJpaAnnotation",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "jakarta.persistence.Embeddable",
+            "org.hibernate.models.spi.ModelsContext"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.hibernate.boot.models.annotations.internal.EmbeddedIdJpaAnnotation",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "jakarta.persistence.EmbeddedId",
+            "org.hibernate.models.spi.ModelsContext"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.hibernate.boot.models.annotations.internal.EntityJpaAnnotation",
       "methods": [
         {
@@ -7696,6 +8056,30 @@
       ]
     },
     {
+      "type": "org.hibernate.boot.models.annotations.internal.GeneratedValueJpaAnnotation",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "jakarta.persistence.GeneratedValue",
+            "org.hibernate.models.spi.ModelsContext"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.hibernate.boot.models.annotations.internal.IdClassJpaAnnotation",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "jakarta.persistence.IdClass",
+            "org.hibernate.models.spi.ModelsContext"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.hibernate.boot.models.annotations.internal.IdJpaAnnotation",
       "methods": [
         {
@@ -7714,6 +8098,18 @@
           "name": "<init>",
           "parameterTypes": [
             "jakarta.persistence.Index",
+            "org.hibernate.models.spi.ModelsContext"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.hibernate.boot.models.annotations.internal.JdbcTypeCodeAnnotation",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.hibernate.annotations.JdbcTypeCode",
             "org.hibernate.models.spi.ModelsContext"
           ]
         }
@@ -8366,7 +8762,16 @@
       ]
     },
     {
-      "type": "org.hibernate.query.QueryProducer"
+      "type": "org.hibernate.query.QueryProducer",
+      "methods": [
+        {
+          "name": "createNativeQuery",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.Class"
+          ]
+        }
+      ]
     },
     {
       "type": "org.hibernate.query.SelectionQuery",
@@ -8837,6 +9242,18 @@
     },
     {
       "type": "org.hibernate.validator.internal.constraintvalidators.bv.notempty.NotEmptyValidatorForCollection",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.hibernate.validator.internal.constraintvalidators.bv.number.bound.AbstractMinValidator"
+    },
+    {
+      "type": "org.hibernate.validator.internal.constraintvalidators.bv.number.bound.MinValidatorForInteger",
       "methods": [
         {
           "name": "<init>",
@@ -10081,6 +10498,12 @@
           "parameterTypes": []
         }
       ]
+    },
+    {
+      "type": "org.springframework.boot.flyway.autoconfigure.FlywayDataSource"
+    },
+    {
+      "type": "org.springframework.boot.flyway.autoconfigure.NativeImageResourceProviderCustomizer"
     },
     {
       "type": "org.springframework.boot.health.actuate.endpoint.CompositeHealthDescriptor",
@@ -11985,6 +12408,12 @@
           ]
         },
         {
+          "name": "existsById",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
           "name": "findAll",
           "parameterTypes": [
             "org.springframework.data.domain.Sort"
@@ -12000,6 +12429,12 @@
           "name": "save",
           "parameterTypes": [
             "java.lang.Object"
+          ]
+        },
+        {
+          "name": "saveAll",
+          "parameterTypes": [
+            "java.lang.Iterable"
           ]
         },
         {
@@ -12451,6 +12886,9 @@
     },
     {
       "type": "org.springframework.scheduling.annotation.EnableScheduling"
+    },
+    {
+      "type": "org.springframework.scheduling.annotation.Scheduled"
     },
     {
       "type": "org.springframework.scheduling.annotation.Schedules"
@@ -12999,7 +13437,13 @@
       "type": "org.springframework.web.bind.annotation.PostMapping"
     },
     {
+      "type": "org.springframework.web.bind.annotation.PutMapping"
+    },
+    {
       "type": "org.springframework.web.bind.annotation.RequestBody"
+    },
+    {
+      "type": "org.springframework.web.bind.annotation.RequestHeader"
     },
     {
       "type": "org.springframework.web.bind.annotation.RequestMapping"
@@ -13418,7 +13862,15 @@
       "type": "reactor.util.lang.NonNullApi"
     },
     {
-      "type": "ru.iopump.qa.allure.Application"
+      "type": "ru.iopump.qa.allure.Application",
+      "methods": [
+        {
+          "name": "main",
+          "parameterTypes": [
+            "java.lang.String[]"
+          ]
+        }
+      ]
     },
     {
       "type": "ru.iopump.qa.allure.Application__ApplicationContextInitializer",
@@ -13511,6 +13963,15 @@
       ]
     },
     {
+      "type": "ru.iopump.qa.allure.config.H2UrlGuard",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "ru.iopump.qa.allure.config.OpenApiConfiguration"
     },
     {
@@ -13595,6 +14056,50 @@
     },
     {
       "type": "ru.iopump.qa.allure.config.RedirectConfiguration$$SpringCGLIB$$FastClass$$1",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.config.RunMultipartConfiguration$$SpringCGLIB$$0",
+      "fields": [
+        {
+          "name": "$$beanFactory"
+        },
+        {
+          "name": "CGLIB$CALLBACK_FILTER"
+        },
+        {
+          "name": "CGLIB$FACTORY_DATA"
+        }
+      ],
+      "methods": [
+        {
+          "name": "CGLIB$SET_STATIC_CALLBACKS",
+          "parameterTypes": [
+            "org.springframework.cglib.proxy.Callback[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.config.RunMultipartConfiguration$$SpringCGLIB$$FastClass$$0",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.config.RunMultipartConfiguration$$SpringCGLIB$$FastClass$$1",
       "methods": [
         {
           "name": "<init>",
@@ -13773,6 +14278,17 @@
       "type": "ru.iopump.qa.allure.controller.GlobalExceptionHandler"
     },
     {
+      "type": "ru.iopump.qa.allure.controller.RunController$$SpringCGLIB$$0",
+      "fields": [
+        {
+          "name": "CGLIB$CALLBACK_FILTER"
+        },
+        {
+          "name": "CGLIB$FACTORY_DATA"
+        }
+      ]
+    },
+    {
       "type": "ru.iopump.qa.allure.entity.ApiTokenEntity",
       "fields": [
         {
@@ -13827,6 +14343,129 @@
     },
     {
       "type": "ru.iopump.qa.allure.entity.ApiTokenEntity__Accessor_2jey6n"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildCategoryEntity",
+      "fields": [
+        {
+          "name": "count"
+        },
+        {
+          "name": "id"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildCategoryEntity$HibernateInstantiator"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildCategoryEntity$HibernateProxy"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildCategoryEntity_"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildCategoryId",
+      "fields": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "reportUuid"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildCategoryId_"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildEntity",
+      "fields": [
+        {
+          "name": "buildName"
+        },
+        {
+          "name": "buildOrder"
+        },
+        {
+          "name": "buildUrl"
+        },
+        {
+          "name": "createdAt"
+        },
+        {
+          "name": "durationMs"
+        },
+        {
+          "name": "executorBuildOrder"
+        },
+        {
+          "name": "executorName"
+        },
+        {
+          "name": "executorType"
+        },
+        {
+          "name": "path"
+        },
+        {
+          "name": "reportName"
+        },
+        {
+          "name": "reportUuid"
+        },
+        {
+          "name": "retryRetry"
+        },
+        {
+          "name": "retryRun"
+        },
+        {
+          "name": "statBroken"
+        },
+        {
+          "name": "statFailed"
+        },
+        {
+          "name": "statPassed"
+        },
+        {
+          "name": "statSkipped"
+        },
+        {
+          "name": "statTotal"
+        },
+        {
+          "name": "statUnknown"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildEntity$HibernateInstantiator"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildEntity$HibernateProxy"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.ReportBuildEntity_"
     },
     {
       "type": "ru.iopump.qa.allure.entity.ReportEntity",
@@ -13892,6 +14531,131 @@
       "type": "ru.iopump.qa.allure.entity.ReportEntity__Accessor_pvl0ec"
     },
     {
+      "type": "ru.iopump.qa.allure.entity.RunBatchEntity$HibernateInstantiator"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.RunBatchEntity$HibernateProxy"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.RunBatchEntity_"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.RunBatchEntity_$Key_"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.RunEntity",
+      "fields": [
+        {
+          "name": "baseUrl"
+        },
+        {
+          "name": "byteCount"
+        },
+        {
+          "name": "completedAt"
+        },
+        {
+          "name": "createdAt"
+        },
+        {
+          "name": "createdBy"
+        },
+        {
+          "name": "doneBatches"
+        },
+        {
+          "name": "error"
+        },
+        {
+          "name": "executorInfo"
+        },
+        {
+          "name": "expectedBatches"
+        },
+        {
+          "name": "externalId"
+        },
+        {
+          "name": "fileCount"
+        },
+        {
+          "name": "filesDeletedAt"
+        },
+        {
+          "name": "id"
+        },
+        {
+          "name": "lastFileAt"
+        },
+        {
+          "name": "liveAttemptedAt"
+        },
+        {
+          "name": "liveEnabled"
+        },
+        {
+          "name": "liveRenderMs"
+        },
+        {
+          "name": "liveRenderedAt"
+        },
+        {
+          "name": "liveResults"
+        },
+        {
+          "name": "liveVersion"
+        },
+        {
+          "name": "liveViewedAt"
+        },
+        {
+          "name": "path"
+        },
+        {
+          "name": "pendingReportUuid"
+        },
+        {
+          "name": "reopenedAt"
+        },
+        {
+          "name": "reportCount"
+        },
+        {
+          "name": "reportUuid"
+        },
+        {
+          "name": "resultCount"
+        },
+        {
+          "name": "status"
+        },
+        {
+          "name": "updatedAt"
+        },
+        {
+          "name": "version"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.RunEntity$HibernateInstantiator"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.RunEntity$HibernateProxy"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.RunEntity_"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.RunStatus.COMPLETING"
+    },
+    {
       "type": "ru.iopump.qa.allure.entity.SystemSettingsEntity",
       "fields": [
         {
@@ -13931,6 +14695,120 @@
     },
     {
       "type": "ru.iopump.qa.allure.entity.SystemSettingsEntity__Accessor_pc71fm"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryEntity",
+      "fields": [
+        {
+          "name": "buildOrder"
+        },
+        {
+          "name": "durationMs"
+        },
+        {
+          "name": "historyId"
+        },
+        {
+          "name": "id"
+        },
+        {
+          "name": "path"
+        },
+        {
+          "name": "reportUuid"
+        },
+        {
+          "name": "startMs"
+        },
+        {
+          "name": "status"
+        },
+        {
+          "name": "statusDetails"
+        },
+        {
+          "name": "stopMs"
+        },
+        {
+          "name": "testUid"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryEntity$HibernateInstantiator"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryEntity$HibernateProxy"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryEntity_"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryStatEntity",
+      "fields": [
+        {
+          "name": "broken"
+        },
+        {
+          "name": "failed"
+        },
+        {
+          "name": "id"
+        },
+        {
+          "name": "passed"
+        },
+        {
+          "name": "skipped"
+        },
+        {
+          "name": "total"
+        },
+        {
+          "name": "unknown"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryStatEntity$HibernateInstantiator"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryStatEntity$HibernateProxy"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryStatEntity_"
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryStatId",
+      "fields": [
+        {
+          "name": "historyId"
+        },
+        {
+          "name": "path"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.entity.TestHistoryStatId_"
     },
     {
       "type": "ru.iopump.qa.allure.entity.UserEntity",
@@ -14002,6 +14880,15 @@
     },
     {
       "type": "ru.iopump.qa.allure.helper.ServeRedirectHelper"
+    },
+    {
+      "type": "ru.iopump.qa.allure.helper.plugin.YouTrackPlugin",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
     },
     {
       "type": "ru.iopump.qa.allure.model.ReportGenerateRequest",
@@ -14101,6 +14988,66 @@
         {
           "name": "getUuid",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.model.RunOpenRequest",
+      "fields": [
+        {
+          "name": "batch"
+        },
+        {
+          "name": "executorInfo"
+        },
+        {
+          "name": "expectedBatches"
+        },
+        {
+          "name": "externalId"
+        },
+        {
+          "name": "path"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPath",
+          "parameterTypes": []
+        },
+        {
+          "name": "setBatch",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setExpectedBatches",
+          "parameterTypes": [
+            "java.lang.Integer"
+          ]
+        },
+        {
+          "name": "setExternalId",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setLive",
+          "parameterTypes": [
+            "java.lang.Boolean"
+          ]
+        },
+        {
+          "name": "setPath",
+          "parameterTypes": [
+            "java.util.List"
+          ]
         }
       ]
     },
@@ -14300,6 +15247,19 @@
           "parameterTypes": [
             "java.util.UUID"
           ]
+        },
+        {
+          "name": "findByTokenLookup",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "touchLastUsedAt",
+          "parameterTypes": [
+            "java.util.UUID",
+            "java.time.Instant"
+          ]
         }
       ]
     },
@@ -14344,6 +15304,174 @@
       "type": "ru.iopump.qa.allure.repo.JpaReportRepository__BeanDefinitions$1"
     },
     {
+      "type": "ru.iopump.qa.allure.repo.ReportBuildCategoryRepositoryImpl__AotRepository",
+      "methods": [
+        {
+          "name": "findByIdReportUuidIn",
+          "parameterTypes": [
+            "java.util.Collection"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.ReportBuildCategoryRepository__BeanDefinitions$1"
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.ReportBuildRepositoryImpl__AotRepository",
+      "methods": [
+        {
+          "name": "findTop20ByPathOrderByBuildOrderDesc",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "maxBuildOrder",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.ReportBuildRepository__BeanDefinitions$1"
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.RunBatchRepositoryImpl__AotRepository",
+      "methods": [
+        {
+          "name": "insertIfAbsent",
+          "parameterTypes": [
+            "java.util.UUID",
+            "java.lang.String",
+            "java.time.Instant"
+          ]
+        },
+        {
+          "name": "markDone",
+          "parameterTypes": [
+            "java.util.UUID",
+            "java.lang.String",
+            "java.time.Instant"
+          ]
+        },
+        {
+          "name": "reopenBatch",
+          "parameterTypes": [
+            "java.util.UUID",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.RunBatchRepository__BeanDefinitions$1"
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.RunRepositoryImpl__AotRepository",
+      "methods": [
+        {
+          "name": "addFiles",
+          "parameterTypes": [
+            "java.util.UUID",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "java.time.Instant"
+          ]
+        },
+        {
+          "name": "casStatus",
+          "parameterTypes": [
+            "java.util.UUID",
+            "java.util.Collection",
+            "java.lang.String",
+            "java.time.Instant"
+          ]
+        },
+        {
+          "name": "countByStatusIn",
+          "parameterTypes": [
+            "java.util.Collection"
+          ]
+        },
+        {
+          "name": "findByPathAndExternalId",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "findCompletingIds",
+          "parameterTypes": []
+        },
+        {
+          "name": "findStatusById",
+          "parameterTypes": [
+            "java.util.UUID"
+          ]
+        },
+        {
+          "name": "markCompleted",
+          "parameterTypes": [
+            "java.util.UUID",
+            "java.util.UUID",
+            "java.time.Instant"
+          ]
+        },
+        {
+          "name": "publishLive",
+          "parameterTypes": [
+            "java.util.UUID",
+            "int",
+            "java.time.Instant",
+            "long",
+            "long",
+            "java.time.Instant"
+          ]
+        },
+        {
+          "name": "recountDoneBatches",
+          "parameterTypes": [
+            "java.util.UUID",
+            "java.time.Instant"
+          ]
+        },
+        {
+          "name": "search",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "ru.iopump.qa.allure.entity.RunStatus",
+            "org.springframework.data.domain.Pageable"
+          ]
+        },
+        {
+          "name": "setCounters",
+          "parameterTypes": [
+            "java.util.UUID",
+            "long",
+            "long",
+            "long"
+          ]
+        },
+        {
+          "name": "setPending",
+          "parameterTypes": [
+            "java.util.UUID",
+            "java.util.UUID"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.RunRepository__BeanDefinitions$1"
+    },
+    {
       "type": "ru.iopump.qa.allure.repo.SystemSettingsRepository"
     },
     {
@@ -14351,6 +15479,35 @@
     },
     {
       "type": "ru.iopump.qa.allure.repo.SystemSettingsRepository__BeanDefinitions$1"
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.TestHistoryRepositoryImpl__AotRepository",
+      "methods": [
+        {
+          "name": "findNewestPerHistoryId",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.TestHistoryRepository__BeanDefinitions$1"
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.TestHistoryStatRepositoryImpl__AotRepository",
+      "methods": [
+        {
+          "name": "findByIdPath",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.repo.TestHistoryStatRepository__BeanDefinitions$1"
     },
     {
       "type": "ru.iopump.qa.allure.repo.UserRepository"
@@ -14644,8 +15801,52 @@
       ]
     },
     {
+      "type": "ru.iopump.qa.allure.service.HistoryService",
+      "methods": [
+        {
+          "name": "readGenerated",
+          "parameterTypes": [
+            "java.nio.file.Path"
+          ]
+        },
+        {
+          "name": "saveFinalBuild",
+          "parameterTypes": [
+            "ru.iopump.qa.allure.entity.ReportEntity",
+            "ru.iopump.qa.allure.service.GeneratedHistory",
+            "io.qameta.allure.entity.ExecutorInfo"
+          ]
+        },
+        {
+          "name": "writeSnapshot",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.util.function.Function",
+            "java.nio.file.Path"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "ru.iopump.qa.allure.service.HistoryService$$SpringCGLIB$$0",
+      "fields": [
+        {
+          "name": "CGLIB$CALLBACK_FILTER"
+        },
+        {
+          "name": "CGLIB$FACTORY_DATA"
+        }
+      ]
+    },
+    {
       "type": "ru.iopump.qa.allure.service.JpaReportService",
       "methods": [
+        {
+          "name": "archive",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
         {
           "name": "clearAllHistory",
           "parameterTypes": []
@@ -14654,6 +15855,17 @@
           "name": "deleteByUuid",
           "parameterTypes": [
             "java.lang.String"
+          ]
+        },
+        {
+          "name": "generate",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.util.List",
+            "boolean",
+            "io.qameta.allure.entity.ExecutorInfo",
+            "java.lang.String",
+            "java.util.UUID"
           ]
         },
         {
@@ -15869,6 +17081,13 @@
     {
       "type": {
         "proxy": [
+          "org.springframework.web.bind.annotation.RequestHeader"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
           "org.springframework.web.bind.annotation.RequestMapping"
         ]
       }
@@ -16249,6 +17468,9 @@
       "glob": "data.sql"
     },
     {
+      "glob": "db/callback"
+    },
+    {
       "glob": "favicon.ico"
     },
     {
@@ -16439,6 +17661,9 @@
     },
     {
       "glob": "org/apache/tomcat/websocket/server/LocalStrings.properties"
+    },
+    {
+      "glob": "org/flywaydb/core/internal/version.txt"
     },
     {
       "glob": "org/h2/util/data.zip"

@@ -4,3 +4,10 @@ node_modules/
 .idea/
 .gradle/
 tmp/
+build/
+**/build/
+**/.gradle/
+.settings/
+.classpath
+.project
+data/

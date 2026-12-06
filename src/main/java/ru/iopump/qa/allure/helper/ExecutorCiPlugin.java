@@ -1,7 +1,9 @@
 package ru.iopump.qa.allure.helper;
 
+import io.qameta.allure.ReportStorage;
 import io.qameta.allure.context.JacksonContext;
 import io.qameta.allure.core.Configuration;
+import io.qameta.allure.core.LaunchResults;
 import io.qameta.allure.core.ResultsVisitor;
 import io.qameta.allure.entity.ExecutorInfo;
 import io.qameta.allure.executor.ExecutorPlugin;
@@ -11,10 +13,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 @Slf4j
 public class ExecutorCiPlugin extends ExecutorPlugin {
     public static final String JSON_FILE_NAME = "ci-executor.json";
+
+    /**
+     * Do nothing. The bundled ExecutorPlugin already writes widgets/executors.json.
+     * A second write of the same file gives a duplicate report entry.
+     */
+    @Override
+    public void aggregate(Configuration configuration, List<LaunchResults> launchesResults, ReportStorage storage) {
+        // Intentionally empty.
+    }
 
     @Override
     public void readResults(Configuration configuration, ResultsVisitor visitor, Path directory) {
