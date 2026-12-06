@@ -25,6 +25,7 @@ import io.qameta.allure.context.JacksonContext;
 import io.qameta.allure.context.MarkdownContext;
 import io.qameta.allure.context.RandomUidContext;
 import io.qameta.allure.context.ReportInfoContext;
+import io.qameta.allure.context.StableUidContext;
 import io.qameta.allure.core.AttachmentsPlugin;
 import io.qameta.allure.core.Configuration;
 import io.qameta.allure.core.MarkdownDescriptionsPlugin;
@@ -116,6 +117,8 @@ public class ConfigurationBuilder {
     private String reportName;
 
     private String reportLanguage;
+
+    private boolean stableUids;
 
     /**
      * Instantiates a new Configuration builder.
@@ -277,17 +280,34 @@ public class ConfigurationBuilder {
     }
 
     /**
+     * With stable uids configuration builder. When the flag is true, the uid of a test result and of
+     * an attachment is made from the result uuid and from the file name. The same results give the same uids.
+     *
+     * @param stableUids true to make stable uids
+     * @return the configuration builder
+     */
+    public ConfigurationBuilder withStableUids(final boolean stableUids) {
+        this.stableUids = stableUids;
+        return this;
+    }
+
+    /**
      * Build configuration.
      *
      * @return the configuration
      */
     public Configuration build() {
+        final List<Extension> configured = new ArrayList<>(extensions);
+        if (stableUids) {
+            configured.removeIf(RandomUidContext.class::isInstance);
+            configured.add(0, new StableUidContext());
+        }
         return new DefaultConfiguration(
                 this.uuid,
                 this.version,
                 this.reportName,
                 this.reportLanguage,
-                Collections.unmodifiableList(extensions),
+                Collections.unmodifiableList(configured),
                 Collections.unmodifiableList(plugins)
         );
     }

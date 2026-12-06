@@ -64,19 +64,29 @@ public class AllureProperties {
         private final String dir;
         private final String path;
         private final long historyLevel;
+        /** When true, test uids and attachment uids come from the result uuid and the file name (stable between generations). */
+        private final boolean stableUids;
 
         public Reports() {
-            this("allure/reports/", "reports/", 20);
+            this("allure/reports/", "reports/", 20, false);
+        }
+
+        public Reports(String dir,
+                       String path,
+                       long historyLevel) {
+            this(dir, path, historyLevel, false);
         }
 
         @ConstructorBinding
         public Reports(String dir,
                        String path,
-                       long historyLevel) {
+                       long historyLevel,
+                       boolean stableUids) {
 
             this.dir = dir;
             this.path = path;
             this.historyLevel = historyLevel;
+            this.stableUids = stableUids;
             this.dirPath = Paths.get(this.dir);
         }
     }

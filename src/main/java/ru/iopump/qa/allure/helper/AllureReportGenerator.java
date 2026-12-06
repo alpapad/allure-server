@@ -69,7 +69,8 @@ public final class AllureReportGenerator {
         final ConfigurationBuilder builder = ConfigurationBuilder
             .bundled()
             .withPlugins(loadPlugins(logo))
-            .withExtensions(List.of(aggregatorGrabber, ciExecutor));
+            .withExtensions(List.of(aggregatorGrabber, ciExecutor))
+            .withStableUids(allureProperties != null && allureProperties.reports().stableUids());
         // The title is part of the generation: the summary widget and the title of index.html use it.
         if (StringUtils.isNotBlank(title)) {
             builder.withReportName(title);

@@ -52,8 +52,9 @@ public class ReportGenerator {
         this.configuration = configuration;
     }
 
-    private LaunchResults readResults(final Path resultsDirectory) {
-        final DefaultResultsVisitor visitor = new DefaultResultsVisitor(configuration);
+    private LaunchResults readResults(final Path resultsDirectory,
+                                      final DefaultResultsVisitor.StableAttachments stable) {
+        final DefaultResultsVisitor visitor = new DefaultResultsVisitor(configuration, stable);
         configuration.getExtensions(Reader.class)
                 .forEach(reader -> reader.readResults(configuration, visitor, resultsDirectory));
         return visitor.getLaunchResults();
@@ -127,9 +128,10 @@ public class ReportGenerator {
     private void generate(final ReportStorage storage,
                           final ReportOutput output,
                           final List<Path> resultsDirectories) {
+        final DefaultResultsVisitor.StableAttachments stable = new DefaultResultsVisitor.StableAttachments();
         final List<LaunchResults> results = resultsDirectories.stream()
                 .filter(this::isValidResultsDirectory)
-                .map(this::readResults)
+                .map(directory -> readResults(directory, stable))
                 .collect(Collectors.toList());
         aggregate(results, storage);
         new ReportWebGenerator().generate(configuration, storage, output);

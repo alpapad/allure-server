@@ -13,6 +13,7 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+// Modified by allure-server
 package io.qameta.allure;
 
 import io.qameta.allure.context.RandomUidContext;
@@ -29,8 +30,10 @@ import org.slf4j.LoggerFactory;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -54,6 +57,8 @@ public class DefaultResultsVisitor implements ResultsVisitor {
     // so far maximum offset is 512 for supported files
     private static final int MAGIC_HEADER_LENGTH = 1024;
 
+    private static final String KEY_SEPARATOR = "\0";
+
     private final Configuration configuration;
 
     private final Map<Path, Attachment> attachments;
@@ -62,8 +67,22 @@ public class DefaultResultsVisitor implements ResultsVisitor {
 
     private final Map<String, Object> extra;
 
+    private final StableAttachments stable;
+
     public DefaultResultsVisitor(final Configuration configuration) {
+        this(configuration, new StableAttachments());
+    }
+
+    /**
+     * Added by allure-server. The visitors of one generation share one registry, so the attachment
+     * uids stay unique across the results directories.
+     *
+     * @param configuration the configuration
+     * @param stable        the registry of the stable attachment uids of this generation
+     */
+    public DefaultResultsVisitor(final Configuration configuration, final StableAttachments stable) {
         this.configuration = configuration;
+        this.stable = stable;
         this.results = ConcurrentHashMap.newKeySet();
         this.attachments = new ConcurrentHashMap<>();
         this.extra = new ConcurrentHashMap<>();
@@ -72,22 +91,88 @@ public class DefaultResultsVisitor implements ResultsVisitor {
     @Override
     public Attachment visitAttachmentFile(final Path attachmentFile) {
         final RandomUidContext context = configuration.requireContext(RandomUidContext.class);
-        return attachments.computeIfAbsent(attachmentFile, file -> {
-            final String uid = context.getValue().get();
-            final String realType = probeContentType(file);
-            final String extension = Optional.of(getExtension(file.toString()))
-                    .filter(s -> !s.isEmpty())
-                    .map(s -> "." + s)
-                    .orElseGet(() -> WellKnownFileExtensionsUtils.getExtensionByMimeType(realType));
-            final String source = uid + (extension.isEmpty() ? "" : extension);
-            final Long size = getFileSizeSafe(file);
-            return new Attachment()
-                    .setUid(uid)
-                    .setName(file.getFileName().toString())
-                    .setSource(source)
-                    .setType(realType)
-                    .setSize(size);
-        });
+        if (!context.isStable()) {
+            return attachments.computeIfAbsent(attachmentFile, file -> createAttachment(file, context.uid(null)));
+        }
+        // Stable uids: the uid is a function of the file name. The lock keeps the choice of the uid
+        // correct when the calls come from parallel streams or from other results directories.
+        synchronized (stable) {
+            final Attachment known = attachments.get(attachmentFile);
+            if (known != null) {
+                return known;
+            }
+            final Attachment shared = stable.byPath.get(attachmentFile);
+            if (shared != null) {
+                attachments.put(attachmentFile, shared);
+                return shared;
+            }
+            final String name = attachmentFile.getFileName().toString();
+            final String uid = context.uid(name);
+            final Path existing = stable.pathsByUid.get(uid);
+            if (existing == null) {
+                return register(attachmentFile, uid);
+            }
+            if (sameContent(existing, attachmentFile)) {
+                final Attachment same = stable.byPath.get(existing);
+                stable.byPath.put(attachmentFile, same);
+                attachments.put(attachmentFile, same);
+                return same;
+            }
+            error("Attachments with the same file name and different content: " + existing + " and " + attachmentFile);
+            return register(attachmentFile, freeUid(context, name, attachmentFile));
+        }
+    }
+
+    private Attachment register(final Path file, final String uid) {
+        stable.pathsByUid.put(uid, file);
+        final Attachment attachment = createAttachment(file, uid);
+        stable.byPath.put(file, attachment);
+        attachments.put(file, attachment);
+        return attachment;
+    }
+
+    private String freeUid(final RandomUidContext context, final String name, final Path file) {
+        final String base = name + KEY_SEPARATOR + Objects.toString(getFileSizeSafe(file));
+        String uid = context.uid(base);
+        int counter = 1;
+        while (stable.pathsByUid.containsKey(uid)) {
+            uid = context.uid(base + KEY_SEPARATOR + counter);
+            counter++;
+        }
+        return uid;
+    }
+
+    /**
+     * Registry of the stable attachment uids of one generation. Added by allure-server.
+     * It is not thread-safe: the visitor locks it.
+     */
+    public static final class StableAttachments {
+        private final Map<String, Path> pathsByUid = new HashMap<>();
+        private final Map<Path, Attachment> byPath = new HashMap<>();
+    }
+
+    private static boolean sameContent(final Path first, final Path second) {
+        try {
+            return Files.mismatch(first, second) == -1L;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static Attachment createAttachment(final Path file, final String uid) {
+        final String realType = probeContentType(file);
+        final String extension = Optional.of(getExtension(file.toString()))
+                .filter(s -> !s.isEmpty())
+                .map(s -> "." + s)
+                .orElseGet(() -> WellKnownFileExtensionsUtils.getExtensionByMimeType(realType));
+        final String source = uid + (extension.isEmpty() ? "" : extension);
+        final Long size = getFileSizeSafe(file);
+        return new Attachment()
+                .setUid(uid)
+                .setName(file.getFileName().toString())
+                .setSource(source)
+                .setType(realType)
+                .setSize(size);
     }
 
     @Override

@@ -118,6 +118,7 @@ allure:
     dir: allure/reports/
     path: reports/
     history-level: 20
+    stable-uids: false
   history:
     # Builds kept for each path in the history tables. The display depth of the trend and of the test
     # history is fixed at 20 by the generator (it can be set after the generator change).

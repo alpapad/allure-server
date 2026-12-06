@@ -18,6 +18,7 @@ keeps its licence header. A file that we change has the line "Modified by allure
 | --- | --- |
 | Build | Gradle Groovy DSL, the Java 25 toolchain of the root project and `io.freefair.lombok`. No `release 8`. No Checkstyle, Spotless, SpotBugs or PMD. No publishing. Library versions are in `gradle/dependencies.gradle`. |
 | Tests | The upstream tests are not copied. |
-| Source changes | None. All Java files are equal to upstream. |
+| Source changes | `RandomUidContext` has the new methods `uid(String key)` (returns a random uid, the key is ignored) and `isStable()` (false). It has the line "Modified by allure-server". |
+| Stable uids | New class `StableUidContext` extends `RandomUidContext`. The uid is the first 8 bytes of the SHA-256 hash of the key, as 16 lower-case hex characters. A null key gives a random uid. See `../allure-generator/FORK.md`. |
 
 See also `../allure-generator/FORK.md`.

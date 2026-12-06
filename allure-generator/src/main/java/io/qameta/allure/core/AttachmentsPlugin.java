@@ -13,13 +13,17 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+// Modified by allure-server
 package io.qameta.allure.core;
 
 import io.qameta.allure.Aggregator2;
 import io.qameta.allure.Constants;
 import io.qameta.allure.ReportStorage;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Plugin that stores attachments to report data folder.
@@ -32,7 +36,12 @@ public class AttachmentsPlugin implements Aggregator2 {
     public void aggregate(final Configuration configuration,
                           final List<LaunchResults> launchesResults,
                           final ReportStorage storage) {
+        // Two paths can map to one attachment (stable uids). Write each source once.
+        final Set<String> written = new HashSet<>();
         launchesResults.forEach(launch -> launch.getAttachments().entrySet()
+                .stream()
+                .filter(entry -> written.add(entry.getValue().getSource()))
+                .collect(Collectors.toList())
                 .parallelStream()
                 .forEach(entry -> storage.addDataFile(
                         Constants.dataPath("attachments", entry.getValue().getSource()),

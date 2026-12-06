@@ -285,6 +285,7 @@ the Spring relaxed-binding form: uppercase, dots and dashes become underscores
 | `allure.reports.dir` | `ALLURE_REPORTS_DIR` | string | `allure/reports/` | Directory holding generated reports |
 | `allure.reports.path` | `ALLURE_REPORTS_PATH` | string | `reports/` | URL path segment reports are served under |
 | `allure.reports.history-level` | `ALLURE_REPORTS_HISTORY_LEVEL` | int | `20` | Number of previous runs kept in report history |
+| `allure.reports.stable-uids` | `ALLURE_REPORTS_STABLE_UIDS` | boolean | `false` | Make the uids of tests and attachments from the result uuid and the file name. Two reports of the same results then have the same uids. Allure 1, JUnit, xUnit and TRX results keep random uids |
 | `allure.history.keep-builds` | `ALLURE_HISTORY_KEEP_BUILDS` | int | `50` | Builds kept for each `path` in the history of the database (trend and test history). The report shows the last 20 |
 | `allure.date-format` | `ALLURE_DATE_FORMAT` | string | `yy/MM/dd HH:mm:ss` | Timestamp format in listings and the Web UI |
 | `allure.server-base-url` | `ALLURE_SERVER_BASE_URL` | string | empty | Absolute base URL used in generated links. Set it when the server sits behind a proxy. Keep the trailing `/`. Empty = infer from the request |

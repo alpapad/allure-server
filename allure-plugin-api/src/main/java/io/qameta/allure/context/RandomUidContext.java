@@ -13,6 +13,7 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+// Modified by allure-server
 package io.qameta.allure.context;
 
 import io.qameta.allure.Context;
@@ -39,5 +40,25 @@ public class RandomUidContext implements Context<Supplier<String>> {
             ThreadLocalRandom.current().nextBytes(randomBytes);
             return new BigInteger(1, randomBytes).toString(RADIX);
         };
+    }
+
+    /**
+     * Returns an uid for a key. This context ignores the key and returns a random uid.
+     * A subclass can make the uid from the key.
+     *
+     * @param key the key of the uid (can be null)
+     * @return the uid
+     */
+    public String uid(final String key) {
+        return getValue().get();
+    }
+
+    /**
+     * Tells if the uid is a function of the key.
+     *
+     * @return true when the same key always gives the same uid
+     */
+    public boolean isStable() {
+        return false;
     }
 }

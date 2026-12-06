@@ -13,6 +13,7 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+// Modified by allure-server
 package io.qameta.allure.allure2;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -55,7 +56,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -133,7 +134,7 @@ public class Allure2Plugin implements Reader {
 
         readTestResults(resultsDirectory)
                 .forEach(result -> convert(
-                        context.getValue(),
+                        context::uid,
                         resultsDirectory, visitor,
                         result,
                         befores, afters
@@ -179,14 +180,18 @@ public class Allure2Plugin implements Reader {
                 }));
     }
 
-    private void convert(final Supplier<String> uidGenerator,
+    private static String uidKey(final String uuid) {
+        return Objects.isNull(uuid) || uuid.isEmpty() ? null : uuid;
+    }
+
+    private void convert(final UnaryOperator<String> uidGenerator,
                          final Path resultsDirectory,
                          final ResultsVisitor visitor,
                          final TestResult result,
                          final Map<String, List<StageResult>> befores,
                          final Map<String, List<StageResult>> afters) {
         final io.qameta.allure.entity.TestResult dest = new io.qameta.allure.entity.TestResult();
-        dest.setUid(uidGenerator.get());
+        dest.setUid(uidGenerator.apply(uidKey(result.getUuid())));
         dest.setHistoryId(result.getHistoryId());
         dest.setFullName(result.getFullName());
         dest.setName(firstNonNull(result.getName(), result.getFullName(), "Unknown test"));
