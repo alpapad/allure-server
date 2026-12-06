@@ -255,7 +255,140 @@ Response:
 
 Memorize `url`
 
+> A ready report that you upload (`POST /api/report/{reportPath}`) writes no history rows, so it adds no point to the
+> trend. Only reports that the server generates from results write history.
+
 > :warning: **Generated Reports, and their History are grouping by `path` key. This key means something like `project` or `job` or `branch`. The latest report with the same `path` will be active**: It is not a real path - it's a logical path. The same situation with `path` column in the Web UI!
+
+### Incremental runs (live report)
+
+A run lets a CI build push result files while the tests run. The server shows a live report during the build and
+makes one final report at the end.
+
+#### What a run is
+
+- A run is identified by `(path, externalId)`. `path` is the report path (for example `e2e/main`). `externalId` is
+  the id of the CI build. A second open with the same pair joins the same run.
+- A build can have many batches (parallel CI steps). Each batch can push files with the header `X-Allure-Batch`.
+- The live report is at `/allure/runs/{runId}/`. A banner on the page shows the counts and a reload button.
+  The server renders the live report only when a viewer asks for it.
+- A run ends in one of three ways: all expected batches are done, an explicit `complete` call, or an idle timeout
+  (1 hour without a call). The final report is a normal report, and it adds one point to the trend.
+- A file push to a COMPLETED or FAILED run re-opens it. The next completion makes a new report.
+
+#### API
+
+Each `/api/run/**` call needs the header `X-API-Token` with the token of a USER or ADMIN. A session, Basic auth or a
+guest gets 401.
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/run` | Open or join a run. 201 for a new run, 200 for a joined run |
+| `GET /api/run/{runId}` | Status of a run |
+| `GET /api/run?path=&externalId=&status=` | List or look up runs |
+| `PUT /api/run/{runId}/files/{name}` | Push one file (raw body). Re-opens a finished run |
+| `POST /api/run/{runId}/files` | Push many files: multipart parts `file`, or one part `archive` (zip) |
+| `POST /api/run/{runId}/batches/{batchId}/done` | Batch done |
+| `POST /api/run/{runId}/complete?waitSeconds=0` | Complete. 202 while running, 200 when done |
+| `POST /api/run/{runId}/abort` | Discard the run |
+
+A file name must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`. A batch id must match `[A-Za-z0-9_-]{1,64}`.
+
+```shell
+# open or join (the answer has "runId")
+curl -X POST 'http://localhost:8080/api/run' -H 'X-API-Token: <token>' -H 'Content-Type: application/json' \
+  -d '{"path":["e2e","main"],"externalId":"build-42","batch":"0","expectedBatches":2}'
+
+# push one file
+curl -X PUT "http://localhost:8080/api/run/$RUN_ID/files/$UUID-result.json" -H 'X-API-Token: <token>' \
+  -H 'X-Allure-Batch: 0' -H 'Content-Type: application/octet-stream' --data-binary @allure-results/$UUID-result.json
+
+# batch done
+curl -X POST "http://localhost:8080/api/run/$RUN_ID/batches/0/done" -H 'X-API-Token: <token>'
+
+# complete and wait up to 120 s for the report
+curl -X POST "http://localhost:8080/api/run/$RUN_ID/complete?waitSeconds=120" -H 'X-API-Token: <token>'
+```
+
+#### Client jar `allure-server-junit`
+
+The jar registers Allure listeners and pushes each result file while the tests run. It never fails a test.
+The jar is not published yet. Build it with `./gradlew :allure-server-junit:jar`. The settings are in
+[allure-server-junit/README.md](allure-server-junit/README.md).
+
+#### Gradle plugin
+
+The plugin id is `io.github.alpapad.allure-server`. The plugin is not published yet. The client jar
+`io.github.alpapad:allure-server-junit` is not published yet either, so with the default settings the plugin cannot
+resolve it. Set `addClient = false` and add the jar yourself, or set `clientNotation` to your own coordinate.
+
+```groovy
+plugins {
+    id 'io.github.alpapad.allure-server' version '<version>'
+}
+
+allureServer {
+    serverUrl = 'https://allure.example.com'   // default: env ALLURE_SERVER_URL
+    token = providers.environmentVariable('ALLURE_SERVER_TOKEN')
+    reportPath = ['e2e', 'main']
+    externalId = '42'                          // default: BITBUCKET_BUILD_NUMBER, GITHUB_RUN_ID or CI_PIPELINE_ID
+    batch = '0'                                // default: BITBUCKET_PARALLEL_STEP, else 0
+    expectedBatches = 2                        // default: BITBUCKET_PARALLEL_STEP_COUNT
+    resultsDir = layout.buildDirectory.dir('allure-results')
+    // mode = io.github.alpapad.allure.gradle.AllureServerExtension.Mode.WATCHER  // default LISTENER; WATCHER is for tests that do not use JUnit
+    failOnError = false                        // default false: a server problem never fails the build
+    addClient = true                           // default true
+    // clientNotation = 'com.example:allure-server-junit:1.0'
+    completeWaitSeconds = 120                  // default 120
+}
+```
+
+The plugin does nothing until the server URL, the token and the external id are all set. In `LISTENER` mode the token
+reaches the test JVMs in the environment variable `ALLURE_SERVER_TOKEN`. The tasks (group `allure server`) are
+`allureRunOpen`, `allureBatchDone` and `allureRunComplete`. Each `Test` task is finalized by `allureBatchDone`, which
+sends the missing files and batch done, also after a failed test. Run `allureRunComplete` in the last CI step.
+
+#### Command line tool (watcher)
+
+For a CI job that cannot use JUnit or Gradle, the client jar is also a command line tool. It needs Java 11 or newer
+and no other file: `java -jar allure-server-junit.jar <command>`.
+
+| Command | What it does |
+|---|---|
+| `watch [--stop-file F]` | Sends files while they are written. Stops when `F` exists, or on SIGTERM. Then it sends all files that are left |
+| `sync` | Sends every file of the results folder |
+| `batch-done` | `sync`, then batch done for this batch |
+| `complete [--wait N]` | Completes the run and waits up to `N` seconds (default 120). Prints the status and the report URL. The server cuts the wait to `allure.run.max-wait-seconds` (default 120); after that the answer is 202 and the report is still being built |
+
+Options (default in brackets): `--url` (env `ALLURE_SERVER_URL`), `--token` (env `ALLURE_SERVER_TOKEN`),
+`--path` (required, for example `e2e/main`), `--external-id` (env `BITBUCKET_BUILD_NUMBER`, `GITHUB_RUN_ID` or
+`CI_PIPELINE_ID`), `--batch` (env `BITBUCKET_PARALLEL_STEP`, else `0`), `--expected-batches`
+(env `BITBUCKET_PARALLEL_STEP_COUNT`), `--dir` (`allure-results`), `--fail-on-error`. An option wins over the
+environment.
+
+Exit codes: `0` for success, and also for a server problem, so a CI step does not fail because of the report
+server. `1` for a server problem, only with `--fail-on-error`. `2` for a usage error (a missing URL, token, path or
+external id, an unknown option).
+
+A complete example with parallel batches and a final complete step is in
+[docs/examples/bitbucket-pipelines.yml](docs/examples/bitbucket-pipelines.yml).
+
+#### Live report settings
+
+| Property | Env var | Type | Default | Description |
+|---|---|---|---|---|
+| `allure.run.live.min-interval-seconds` | `ALLURE_RUN_LIVE_MIN_INTERVAL_SECONDS` | int | `30` | Shortest time between two live renders of one run |
+| `allure.run.live.viewer-window-seconds` | `ALLURE_RUN_LIVE_VIEWER_WINDOW_SECONDS` | int | `120` | A run is rendered only when a viewer asked in this window |
+| `allure.run.idle-timeout-minutes` | `ALLURE_RUN_IDLE_TIMEOUT_MINUTES` | int | `60` | A run with no call for this time completes by itself |
+| `allure.run.keep-failed-days` | `ALLURE_RUN_KEEP_FAILED_DAYS` | int | `7` | Days that a FAILED run stays before it expires |
+| `allure.run.keep-files-after-complete-days` | `ALLURE_RUN_KEEP_FILES_AFTER_COMPLETE_DAYS` | int | `7` | Days that the result files of a COMPLETED run stay |
+| `allure.run.row-retention-days` | `ALLURE_RUN_ROW_RETENTION_DAYS` | int | `90` | Days that the row of a finished run stays |
+
+#### Notes
+
+- A token on a command line (`--token`) is visible in the process list. Use the environment variable
+  `ALLURE_SERVER_TOKEN` from a secured CI variable.
+- The result files stay in the results folder. No tool deletes them.
 
 ### Access to generated reports
 
@@ -475,14 +608,14 @@ Use `Java 25`
     }
     ```
 2. Crate your plugin like:
-   - [CustomReportMetaPlugin.java](src%2Fmain%2Fjava%2Fru%2Fiopump%2Fqa%2Fallure%2Fhelper%2Fplugin%2FCustomReportMetaPlugin.java)
+   - [LogoPlugin.java](src%2Fmain%2Fjava%2Fru%2Fiopump%2Fqa%2Fallure%2Fhelper%2Fplugin%2FLogoPlugin.java)
    - [YouTrackPlugin.java](src%2Fmain%2Fjava%2Fru%2Fiopump%2Fqa%2Fallure%2Fhelper%2Fplugin%2FYouTrackPlugin.java)
 3. Create `FAT JAR` with all deps. Try to get rid of external deps if possible
 4. Put your jar to container by volume to `/ext` folder
 5. Run the server
 6. Check logs. There is your plugin in message after plugins discovery and loading:
   ```
-    [ALLURE SERVER CONFIGURATION] Allure server plugins loaded: [class ru.iopump.qa.allure.helper.plugin.CustomReportMetaPlugin:Logo Plugin, class ru.iopump.qa.allure.helper.plugin.YouTrackPlugin:YouTrack integration]
+    [ALLURE SERVER CONFIGURATION] Allure server plugins loaded: [class ru.iopump.qa.allure.helper.plugin.LogoPlugin:Logo Plugin, class ru.iopump.qa.allure.helper.plugin.YouTrackPlugin:YouTrack integration]
   ```
 
 ### Jira Integration (since 2.14.0) `coming soon`
@@ -526,6 +659,11 @@ Defaults are the ones shipped in `src/main/resources/application.yaml`.
 | `allure.server-base-url` | `ALLURE_SERVER_BASE_URL` | string | empty | Absolute base URL used in generated links. Set it when the server sits behind a proxy. Keep the trailing `/`. Empty = infer from the request |
 | `allure.title` | `ALLURE_TITLE` | string | `BrewCode \| Allure Report` | Page/browser title |
 | `allure.logo` | `ALLURE_LOGO` | string | empty | Logo resource. Accepts an `https://` URL or `file:/images/logo.png` inside the container |
+
+#### Incremental runs
+
+The settings of the run API and of the live report are in the table "Live report settings" in the section
+"Incremental runs (live report)".
 
 #### Upload limits
 
@@ -753,6 +891,9 @@ toggle at `/app/admin/settings`.
 `tms.token` no longer defaults to the literal `my-token`. It now defaults to empty and
 reads `TMS_TOKEN`, so a YouTrack integration that relied on the shipped placeholder must
 supply a real token.
+
+**An uploaded ready report writes no history rows.** A report that you upload with `POST /api/report/{reportPath}`
+is shown as it is and adds no point to the trend. Only reports that the server generates from results write history.
 
 The full endpoint-by-endpoint compatibility matrix is in [docs/COMPATIBILITY.md](https://github.com/kochetkov-ma/allure-server/blob/master/docs/COMPATIBILITY.md).
 

@@ -1,0 +1,58 @@
+# Example pipeline: parallel test batches push results to one Allure Server run, then one step completes the run.
+# This file is an example. It is not in the repository root, so it does not run on this repository.
+#
+# The commands are the same as the commands of PipelineEndToEndTest.
+#
+# Repository variables (mark ALLURE_SERVER_TOKEN as secured):
+#   ALLURE_SERVER_URL         base URL of the server, for example https://allure.example.com
+#   ALLURE_SERVER_TOKEN       API token of a USER or ADMIN
+#   ALLURE_REPORT_PATH        report path, for example e2e/main
+#   ALLURE_SERVER_CLI_URL     where to download allure-server-junit.jar. The jar is not published yet:
+#                             build it with "./gradlew :allure-server-junit:jar" and host it, or pass it as an
+#                             artifact of an earlier step.
+#
+# Bitbucket sets BITBUCKET_BUILD_NUMBER, BITBUCKET_PARALLEL_STEP and BITBUCKET_PARALLEL_STEP_COUNT.
+# The tool reads them, so the steps do not pass --external-id, --batch or --expected-batches.
+#
+# Notes:
+# - A failed step in a parallel group stops the pipeline, so the final step does not run. Add
+#   "on-fail: strategy: ignore" to a step if the run must complete anyway.
+# - Bitbucket can skip after-script (for example when a step times out). Then the run completes by the idle
+#   timeout of the server (1 hour), or by the final "complete" step when it runs.
+# - Gradle variant: use the plugin "io.github.alpapad.allure-server" instead of the watcher. It needs no
+#   background process: the task "allureBatchDone" runs after the tests, and the last step runs
+#   "./gradlew allureRunComplete". See the README of the server.
+
+image: eclipse-temurin:17-jdk
+
+definitions:
+  steps:
+    - step: &e2e-batch
+        name: E2E batch
+        script:
+          - curl -fsSL "$ALLURE_SERVER_CLI_URL" -o /tmp/allure-server-junit.jar
+          # Start the watcher in the background. It sends files while the tests write them.
+          - java -jar /tmp/allure-server-junit.jar watch --path "$ALLURE_REPORT_PATH" --stop-file /tmp/allure-stop &
+          - echo $! > /tmp/allure-watcher.pid
+          # Run the tests. Replace this line with your test command.
+          - ./run-e2e-tests.sh
+        after-script:
+          # Stop the watcher, wait until it sent the last files, then send batch done.
+          # The after-script is another shell, so "wait" cannot be used: poll the process.
+          - touch /tmp/allure-stop
+          - if [ -f /tmp/allure-watcher.pid ]; then while kill -0 "$(cat /tmp/allure-watcher.pid)" 2>/dev/null; do sleep 1; done; fi
+          - java -jar /tmp/allure-server-junit.jar batch-done --path "$ALLURE_REPORT_PATH"
+
+pipelines:
+  default:
+    - parallel:
+        fail-fast: false
+        steps:
+          - step: *e2e-batch
+          - step: *e2e-batch
+          - step: *e2e-batch
+    - step:
+        name: Complete the run
+        script:
+          - curl -fsSL "$ALLURE_SERVER_CLI_URL" -o /tmp/allure-server-junit.jar
+          - java -jar /tmp/allure-server-junit.jar complete --path "$ALLURE_REPORT_PATH" --wait 120

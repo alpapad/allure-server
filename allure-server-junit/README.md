@@ -38,6 +38,15 @@ for each dot (for example `ALLURE_SERVER_TOKEN`). The client is off when the URL
 | `allure.server.flushTimeoutSeconds` | `60` | Longest wait at exit |
 | `allure.results.directory` | `allure.properties`, else `allure-results` | Results folder |
 
+## Command line
+
+The jar is also a command line tool: `java -jar allure-server-junit.jar <command>`. It needs Java 11 and no other
+file. The commands are `watch [--stop-file F]`, `sync`, `batch-done` and `complete [--wait N]`. The options are
+`--url`, `--token`, `--path`, `--external-id`, `--batch`, `--expected-batches`, `--dir` and `--fail-on-error`.
+Exit code `0` is success (also for a server problem, unless `--fail-on-error`), `1` is a server problem with
+`--fail-on-error`, and `2` is a usage error. Run `--help` for the list. The root README describes each command.
+An example pipeline is in [docs/examples/bitbucket-pipelines.yml](../docs/examples/bitbucket-pipelines.yml).
+
 ## Reliability
 
 - The queue holds 10000 names. When it is full, the file stays on the disk, which is the spill.

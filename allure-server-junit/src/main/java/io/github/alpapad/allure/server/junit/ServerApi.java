@@ -3,6 +3,7 @@ package io.github.alpapad.allure.server.junit;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -26,6 +27,8 @@ final class ServerApi {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration ARCHIVE_TIMEOUT = Duration.ofSeconds(60);
     private static final Duration FILE_TIMEOUT = Duration.ofMinutes(10);
+    private static final int SHORT_TEXT = 300;
+    private static final int LONG_TEXT = 4000;
 
     /** Answer of the server. Status -1 means that no answer came. */
     static final class Result {
@@ -97,6 +100,35 @@ final class ServerApi {
         return matcher.find() ? new Result(result.status, matcher.group(1)) : new Result(-1, "no runId in the answer");
     }
 
+    /** Sends "batch done" for one batch. No body. A COMPLETED run answers 200 and does not change. */
+    Result batchDone(final String runId, final String batch) {
+        try {
+            final HttpRequest request = builder("/api/run/" + encode(runId) + "/batches/" + encode(batch) + "/done",
+                ARCHIVE_TIMEOUT)
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build();
+            return send(request, SHORT_TEXT);
+        } catch (RuntimeException e) {
+            return new Result(-1, String.valueOf(e));
+        }
+    }
+
+    /**
+     * Asks the server to complete the run and waits for the report at most {@code waitSeconds}. The text of the
+     * result is the answer body. Status 200 (done) and 202 (still running) are both accepted.
+     */
+    Result complete(final String runId, final int waitSeconds) {
+        try {
+            final HttpRequest request = builder("/api/run/" + encode(runId) + "/complete?waitSeconds=" + waitSeconds,
+                Duration.ofSeconds(waitSeconds + 30L))
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build();
+            return send(request, LONG_TEXT);
+        } catch (RuntimeException e) {
+            return new Result(-1, String.valueOf(e));
+        }
+    }
+
     /** Sends one file as the raw body. */
     Result putFile(final String runId, final String name, final Path file) {
         try {
@@ -145,9 +177,13 @@ final class ServerApi {
     }
 
     private Result send(final HttpRequest request) {
+        return send(request, SHORT_TEXT);
+    }
+
+    private Result send(final HttpRequest request, final int maxText) {
         try {
             final HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            return new Result(response.statusCode(), shorten(response.body()));
+            return new Result(response.statusCode(), shorten(response.body(), maxText));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return new Result(-1, "interrupted");
@@ -156,11 +192,15 @@ final class ServerApi {
         }
     }
 
-    private static String shorten(final String text) {
+    private static String shorten(final String text, final int max) {
         if (text == null) {
             return "";
         }
-        return text.length() > 300 ? text.substring(0, 300) : text;
+        return text.length() > max ? text.substring(0, max) : text;
+    }
+
+    private static String encode(final String segment) {
+        return URLEncoder.encode(segment, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private static String escape(final String value) {

@@ -24,6 +24,13 @@ tasks.named('compileJava') {
     options.release = 11
 }
 
+// "java -jar" runs the command line tool of the jar. See AllureServerCli.
+tasks.named('jar') {
+    manifest {
+        attributes 'Main-Class': 'io.github.alpapad.allure.server.junit.AllureServerCli'
+    }
+}
+
 dependencies {
     // The Spring Boot BOM manages the JUnit versions. The root project applies the BOM with the dependency
     // management plugin, and this plugin does not reach the subprojects.
