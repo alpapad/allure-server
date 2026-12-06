@@ -1,0 +1,15 @@
+POST http://127.0.0.1:18080/api/verify-otp
+Accept-Language: en
+X-App-Version: 1.5.3
+Content-Type: application/json
+
+{"otp":"6171","email":"anna-1795292319307-1@e2e.monnett.test","type":"register"}
+--> 200 (20 ms)
+connection: keep-alive
+content-length: 1564
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:41 GMT
+server: nginx/1.27.5
+x-request-id: cb7ab568-d938-47c4-bb58-1c8b1329e4b5
+
+{"message":"Email verified successfully!!","user":{"id":3,"publicId":"9345dabe-d46c-4948-a05a-ac24747d1170","email":"anna-1795292319307-1@e2e.monnett.test","name":"","username":"dartingcarnelian1","role":"USER","createdAt":"2026-11-21T20:18:39.998209Z","updatedAt":"2026-11-21T20:18:39.998209Z","public":true,"referral_code":"8ATAHBMG","is_email_verified":true,"has_password":true,"is_public":true,"is_blocked":false,"tos_accepted":true,"onboarded_discover":false,"onboarded_home":false,"onboarded_create":false,"onboarded_contacts":false,"onboarded_marketing":false,"discoverable_by_contacts":false,"date_of_birth":"1996-01-01"},"jwt":"<redacted>","refresh_token":"<redacted>"}

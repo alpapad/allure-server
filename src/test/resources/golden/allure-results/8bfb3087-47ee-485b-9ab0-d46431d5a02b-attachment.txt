@@ -1,0 +1,15 @@
+GET http://127.0.0.1:18080/api/user
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+
+
+--> 200 (9 ms)
+connection: keep-alive
+content-length: 584
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:50 GMT
+server: nginx/1.27.5
+x-request-id: b14da53c-da7e-4dca-a745-da076b89d6a7
+
+{"user":{"id":4,"publicId":"8f055983-bb30-4cea-8cf0-df11848da7a9","email":"anna-1795292319307-3@e2e.monnett.test","name":"","username":"mistingguava1","role":"USER","createdAt":"2026-11-21T20:18:48.939671Z","updatedAt":"2026-11-21T20:18:48.939671Z","public":true,"referral_code":"0GA85M0P","is_email_verified":true,"has_password":true,"is_public":true,"is_blocked":false,"tos_accepted":true,"onboarded_discover":false,"onboarded_home":false,"onboarded_create":false,"onboarded_contacts":false,"onboarded_marketing":false,"discoverable_by_contacts":false,"date_of_birth":"1996-01-01"}}

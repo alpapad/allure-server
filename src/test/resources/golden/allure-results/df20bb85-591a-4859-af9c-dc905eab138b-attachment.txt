@@ -1,0 +1,16 @@
+PUT http://127.0.0.1:18080/api/profile
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+Content-Type: application/json
+
+{"is_public":true}
+--> 200 (31 ms)
+connection: keep-alive
+content-length: 57
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:41 GMT
+server: nginx/1.27.5
+x-request-id: bf4906e0-6e4f-462e-8673-7bcd92f6c406
+
+{"success":true,"message":"Profile updated successfully"}

@@ -1,0 +1,15 @@
+GET http://127.0.0.1:18080/api/v1/app/profile/3
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+
+
+--> 200 (1502 ms)
+connection: keep-alive
+content-length: 896
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:42 GMT
+server: nginx/1.27.5
+x-request-id: 65eeb3f4-f4c1-45b7-a5af-417c89ad5e65
+
+{"success":true,"code":"PROFILE_RETRIEVED","message":"Profile retrieved successfully","payload":{"marketing_opt_in":false,"id":3,"publicId":"9345dabe-d46c-4948-a05a-ac24747d1170","username":"anna","date_of_birth":"1996-01-01","name":"","play_mature_content":false,"posts_mature_content":false,"is_public":true,"avatar_ring_color":"#FF384F","avatar_ring_colors":["#FF384F"],"hide_like":false,"limit_autoplay":true,"restrict_messages":false,"message_permission":"EVERYONE","message_permission_choice_made":false,"should_show_message_permission_prompt":true,"story_archive":"NOT_CHOSEN","show_category_on_feed":true,"mentioned_users_in_bio":[],"stats":{"posts":0,"followers":0,"following":0,"mutual_friends":0,"shares":0,"mutual_followers":0},"has_stories":false,"has_unseen_stories":false,"is_self":true,"last_active_at":"2026-11-21T20:18:41.098772Z","last_login_at":"2026-11-21T20:18:41.078358Z"}}

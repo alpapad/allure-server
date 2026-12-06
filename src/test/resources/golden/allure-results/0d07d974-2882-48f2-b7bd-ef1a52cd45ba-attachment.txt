@@ -1,0 +1,15 @@
+POST http://127.0.0.1:18080/api/v1/app/user/onboarded/home
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+
+
+--> 200 (16 ms)
+connection: keep-alive
+content-length: 88
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:42 GMT
+server: nginx/1.27.5
+x-request-id: d3d906c9-ec75-4dc3-942c-bdf96b1ebab3
+
+{"success":true,"code":"ONBOARDING_STEP_RECORDED","message":"Onboarding step recorded."}

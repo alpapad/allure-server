@@ -16,3 +16,49 @@ test {
         exceptionFormat "full"
     }
 }
+
+////// golden test: upstream Allure 2.39.0 command line (test only) //////
+// GoldenReportTest compares the report of the vendored generator with the report of this tool.
+// The tool is in its own configuration, so it is not on any class path.
+configurations {
+    upstreamAllureCli {
+        canBeResolved = true
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    upstreamAllureCli 'io.qameta.allure:allure-commandline:2.39.0@zip'
+}
+
+// SHA-256 of allure-commandline-2.39.0.zip (Maven Central, file allure-commandline-2.39.0.zip.sha256).
+def upstreamAllureCliSha256 = 'af685fdd1655abcfbe1f2e48c6fe133b4842fbded3f1cc29f9232009d351ce1a'
+
+tasks.register('unpackUpstreamAllureCli', Sync) {
+    group = 'verification'
+    description = 'Unpacks allure-commandline 2.39.0 to build/upstream-allure after a SHA-256 check (golden test only).'
+    def zip = configurations.upstreamAllureCli
+    inputs.files(zip)
+    from { zipTree(zip.singleFile) }
+    into layout.buildDirectory.dir('upstream-allure')
+    doFirst {
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        zip.singleFile.withInputStream { stream ->
+            def buffer = new byte[8192]
+            int read
+            while ((read = stream.read(buffer)) != -1) {
+                digest.update(buffer, 0, read)
+            }
+        }
+        def actual = new BigInteger(1, digest.digest()).toString(16).padLeft(64, '0')
+        if (actual != upstreamAllureCliSha256) {
+            throw new GradleException("SHA-256 of ${zip.singleFile.name} is ${actual}, expected ${upstreamAllureCliSha256}")
+        }
+    }
+}
+
+test {
+    dependsOn tasks.named('unpackUpstreamAllureCli')
+    systemProperty 'allure.golden.upstream.home',
+        layout.buildDirectory.dir('upstream-allure/allure-2.39.0').get().asFile.absolutePath
+}

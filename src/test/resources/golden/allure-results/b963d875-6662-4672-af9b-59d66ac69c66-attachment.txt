@@ -1,0 +1,16 @@
+PUT http://127.0.0.1:18080/api/username
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+Content-Type: application/json
+
+{"username":"anna"}
+--> 200 (29 ms)
+connection: keep-alive
+content-length: 77
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:41 GMT
+server: nginx/1.27.5
+x-request-id: 27698c6c-bce4-4915-89bd-b728b1760c50
+
+{"success":true,"message":"Username updated successfully.","username":"anna"}

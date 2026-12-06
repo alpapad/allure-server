@@ -1,0 +1,16 @@
+POST http://127.0.0.1:18080/api/v1/app/user/marketing-consent
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+Content-Type: application/json
+
+{"opt_in":false,"copy_version":"marketing-optin-v1","language":"en","source":"onboarding"}
+--> 200 (21 ms)
+connection: keep-alive
+content-length: 67
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:42 GMT
+server: nginx/1.27.5
+x-request-id: 2d773bbc-6a12-4c62-9f91-0cbe9f2b3fad
+
+{"success":true,"code":"MARKETING_CONSENT_RECORDED","message":"ok"}

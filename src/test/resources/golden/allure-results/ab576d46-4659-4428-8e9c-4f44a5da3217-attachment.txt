@@ -1,0 +1,16 @@
+GET http://127.0.0.1:18080/api/v1/app/feed?page=1&limit=60
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+X-Timezone: UTC
+
+
+--> 200 (133 ms)
+connection: keep-alive
+content-length: 185
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:43 GMT
+server: nginx/1.27.5
+x-request-id: fbeb5b7f-09f7-4914-9680-af0082f87e08
+
+{"success":true,"code":"FEED_EMPTY","message":"Feed is empty","payload":{"timeline":[],"meta":{"pagination":{"page":1,"pageSize":60,"total":0,"pageCount":0}},"message":"Feed is empty"}}

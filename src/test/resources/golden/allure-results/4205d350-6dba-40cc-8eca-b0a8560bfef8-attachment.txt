@@ -1,0 +1,17 @@
+subject: monnett - verify your email with this code
+to: [anna-1795292319307-1@e2e.monnett.test]
+language: en
+outbox id: 3
+message id: c2d3e2c3-ba8d-4b91-b5fb-3b382a4acbc0@mock.monnett-e2e.test
+
+Dear friend,
+Thank you for joining us on monnett.
+We’re excited to have you with us. 🌸
+Here is your verification code:
+6171
+⏳ This code will expire in 15 minutes.
+Thank you,
+From all of us at monnett
+Need help? Contact our support team. (support@monnett.social)
+© 2025 Monnet Social S.A. 65 Rue de la Vallée L-2661 Luxembourg
+Privacy policy (https://monnett.social/privacy-policy/) • Terms of service (https://monnett.social/terms-of-service/)

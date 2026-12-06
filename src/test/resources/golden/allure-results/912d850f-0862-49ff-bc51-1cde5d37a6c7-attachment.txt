@@ -1,0 +1,15 @@
+POST http://127.0.0.1:18080/api/verify-otp
+Accept-Language: en
+X-App-Version: 1.5.3
+Content-Type: application/json
+
+{"otp":"0000","email":"anna-1795292319307-3@e2e.monnett.test","type":"register"}
+--> 400 (7 ms)
+connection: keep-alive
+content-length: 26
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:50 GMT
+server: nginx/1.27.5
+x-request-id: b48c5a85-cf34-4903-bcbe-022556284e93
+
+{"message":"Invalid OTP."}

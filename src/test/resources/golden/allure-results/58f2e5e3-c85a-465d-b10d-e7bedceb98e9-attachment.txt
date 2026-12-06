@@ -1,0 +1,15 @@
+GET http://127.0.0.1:18080/api/algorithm-control
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+
+
+--> 200 (19 ms)
+connection: keep-alive
+content-length: 2154
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:42 GMT
+server: nginx/1.27.5
+x-request-id: 93247357-8f20-4c47-8c0c-fd0ef2b8e13f
+
+{"id":3,"publicId":"76a65f3e-51d4-4e2e-86f0-3d392f3b27ba","friends":100,"followings":100,"recommendations":100,"distance":100,"createdAt":"2026-11-21T20:18:41.091105Z","updatedAt":"2026-11-21T20:18:41.091105Z","categories_entry":[{"id":21,"publicId":"0f503a6a-e37c-4289-90ca-c091857266f6","weightage":100,"weight":100,"category":{"id":7,"publicId":"2ecef229-9d91-4928-8357-f428451a862c","name":"Art","slug":"art","createdAt":"2026-11-21T20:14:57.611237Z","updatedAt":"2026-11-21T20:14:57.611237Z"}},{"id":19,"publicId":"158f5bee-1e86-40ed-b8a1-4b92901a2c12","weightage":100,"weight":100,"category":{"id":5,"publicId":"15623b8f-5ea0-4fe4-b9fa-5147bb1d7308","name":"Entertainment","slug":"entertainment","createdAt":"2026-11-21T20:14:57.611237Z","updatedAt":"2026-11-21T20:14:57.611237Z"}},{"id":16,"publicId":"be673e22-9b65-4b29-b9ee-36b3d10d2d2d","weightage":100,"weight":100,"category":{"id":2,"publicId":"533335d9-6106-408d-8440-eec13706b021","name":"Learn","slug":"learn","createdAt":"2026-11-21T20:14:57.611237Z","updatedAt":"2026-11-21T20:14:57.611237Z"}},{"id":20,"publicId":"1e29c5b3-fadf-487d-bdae-5abe0b0810dc","weightage":100,"weight":100,"category":{"id":6,"publicId":"5cb01ab7-1202-42c0-96e2-125294c9b8df","name":"Life","slug":"life","createdAt":"2026-11-21T20:14:57.611237Z","updatedAt":"2026-11-21T20:14:57.611237Z"}},{"id":17,"publicId":"689d4ea2-5c30-4410-b053-f284c13e5118","weightage":100,"weight":100,"category":{"id":3,"publicId":"278c4d9d-bf2b-4425-b263-02374f73df58","name":"News","slug":"news","createdAt":"2026-11-21T20:14:57.611237Z","updatedAt":"2026-11-21T20:14:57.611237Z"}},{"id":18,"publicId":"53a82559-d8db-4232-884a-1f1d23cf7554","weightage":100,"weight":100,"category":{"id":4,"publicId":"3c99c36e-a600-4bcb-aa5d-10c64fe39a91","name":"Sports","slug":"sports","createdAt":"2026-11-21T20:14:57.611237Z","updatedAt":"2026-11-21T20:14:57.611237Z"}},{"id":15,"publicId":"9d63841d-9a81-4b4e-880f-a4edaa0fbca3","weightage":100,"weight":100,"category":{"id":1,"publicId":"095dfaba-eb28-48e3-8c5f-eed0f8460a85","name":"Travel","slug":"travel","createdAt":"2026-11-21T20:14:57.611237Z","updatedAt":"2026-11-21T20:14:57.611237Z"}}]}

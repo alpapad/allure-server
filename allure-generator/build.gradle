@@ -1,0 +1,73 @@
+// Vendored from allure2 2.39.0 (see FORK.md). Versions come from gradle/dependencies.gradle.
+plugins {
+    id 'java-library'
+    id 'io.freefair.lombok'
+}
+
+description = 'Allure Report Generator'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+lombok {
+    version = lombokVersion
+}
+
+// The plugins that the server uses are compiled into this project (see FORK.md). The Java package names
+// stay as in upstream. The static files and allure-plugin.yml of the plugins are in
+// src/main/resources/plugins of the root project.
+sourceSets {
+    main {
+        java {
+            srcDirs = [
+                'src/main/java',
+                'plugins/allure-jira-commons/src/main/java',
+                'plugins/behaviors-plugin/src/main/java',
+                'plugins/jira-plugin/src/main/java',
+                'plugins/junit-xml-plugin/src/main/java',
+                'plugins/packages-plugin/src/main/java',
+                'plugins/trx-plugin/src/main/java',
+                'plugins/xctest-plugin/src/main/java',
+                'plugins/xray-plugin/src/main/java',
+                'plugins/xunit-xml-plugin/src/main/java',
+            ]
+        }
+    }
+}
+
+dependencies {
+    // The Spring Boot BOM manages jackson, slf4j and freemarker. The root project applies the BOM
+    // with the dependency management plugin, and this plugin does not reach the subprojects.
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+
+    api project(':allure-plugin-api')
+
+    implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
+    implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
+    implementation 'com.fasterxml.jackson.module:jackson-module-jaxb-annotations'
+    implementation "commons-io:commons-io:$apacheIoVersion"
+    // allureVersion in gradle/dependencies.gradle is the version of allure-model, not of the generator.
+    implementation "io.qameta.allure:allure-model:$allureVersion"
+    implementation "javax.xml.bind:jaxb-api:$jaxbApiVersion"
+    implementation "org.allurefw:allure1-model:$allure1ModelVersion"
+    implementation "org.apache.httpcomponents:httpclient:$httpClientVersion"
+    implementation 'org.freemarker:freemarker'
+    implementation "org.jsoup:jsoup:$jsoupVersion"
+
+    // Plugin sources: jira, xray and allure-jira-commons. okhttp comes with retrofit.
+    implementation "com.squareup.retrofit2:retrofit:$retrofitVersion"
+    implementation "com.squareup.retrofit2:converter-jackson:$retrofitVersion"
+    // Plugin source: xctest.
+    implementation "xmlwise:xmlwise:$xmlwiseVersion"
+}

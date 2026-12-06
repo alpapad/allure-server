@@ -1,0 +1,40 @@
+// Vendored from allure2 2.39.0 (see FORK.md). Versions come from gradle/dependencies.gradle.
+plugins {
+    id 'java-library'
+    id 'io.freefair.lombok'
+}
+
+description = 'Allure Plugin Api'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+lombok {
+    version = lombokVersion
+}
+
+dependencies {
+    // The Spring Boot BOM manages jackson, slf4j and freemarker. The root project applies the BOM
+    // with the dependency management plugin, and this plugin does not reach the subprojects.
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+
+    api 'com.fasterxml.jackson.core:jackson-databind'
+    api 'org.slf4j:slf4j-api'
+    implementation 'com.fasterxml.jackson.module:jackson-module-jaxb-annotations'
+    implementation "com.opencsv:opencsv:$opencsvVersion"
+    implementation "com.vladsch.flexmark:flexmark:$flexmarkVersion"
+    implementation "com.vladsch.flexmark:flexmark-ext-tables:$flexmarkVersion"
+    implementation "javax.xml.bind:jaxb-api:$jaxbApiVersion"
+    implementation 'org.freemarker:freemarker'
+}

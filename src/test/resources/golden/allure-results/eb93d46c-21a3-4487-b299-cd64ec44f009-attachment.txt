@@ -1,0 +1,15 @@
+GET http://127.0.0.1:18080/api/user
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+
+
+--> 200 (9 ms)
+connection: keep-alive
+content-length: 572
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:43 GMT
+server: nginx/1.27.5
+x-request-id: 5638f2fb-b73a-4c39-8b93-f8ca5df63db2
+
+{"user":{"id":3,"publicId":"9345dabe-d46c-4948-a05a-ac24747d1170","email":"anna-1795292319307-1@e2e.monnett.test","name":"","username":"anna","role":"USER","createdAt":"2026-11-21T20:18:39.998209Z","updatedAt":"2026-11-21T20:18:42.841618Z","public":true,"referral_code":"8ATAHBMG","is_email_verified":true,"has_password":true,"is_public":true,"is_blocked":false,"tos_accepted":true,"onboarded_discover":true,"onboarded_home":true,"onboarded_create":false,"onboarded_contacts":false,"onboarded_marketing":true,"discoverable_by_contacts":false,"date_of_birth":"1996-01-01"}}

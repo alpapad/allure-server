@@ -6,6 +6,9 @@
 /.gradle
 /.idea
 /build
+# Build output of the vendored Allure subprojects
+/allure-plugin-api/build
+/allure-generator/build
 /keys
 /allure
 

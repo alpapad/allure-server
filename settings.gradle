@@ -5,3 +5,5 @@ plugins {
 }
 
 rootProject.name = 'allure-server'
+
+include 'allure-plugin-api', 'allure-generator'

@@ -1,0 +1,15 @@
+GET http://127.0.0.1:18080/api/v1/app/stories
+Accept-Language: en
+X-App-Version: 1.5.3
+Authorization: Bearer <redacted>
+
+
+--> 200 (83 ms)
+connection: keep-alive
+content-length: 269
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:42 GMT
+server: nginx/1.27.5
+x-request-id: d502270c-8a8d-4371-9a6a-d0ad0437c329
+
+{"success":true,"code":"POSTS_FOUND","message":"Stories fetched successfully.","payload":{"users":[],"current_user":{"has_unseen":false,"stories":[]},"seen_before":"2026-11-21T20:18:42.885266777Z","meta":{"pagination":{"page":1,"pageSize":20,"total":0,"pageCount":0}}}}

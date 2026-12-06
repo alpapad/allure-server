@@ -1,0 +1,15 @@
+POST http://127.0.0.1:18080/api/auth/login
+Accept-Language: en
+X-App-Version: 1.5.3
+Content-Type: application/json
+
+{"email":"nobody-1795292319307-2@e2e.monnett.test","password":"<redacted>"}
+--> 400 (8 ms)
+connection: keep-alive
+content-length: 79
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:43 GMT
+server: nginx/1.27.5
+x-request-id: 70ea685a-126e-4818-ba39-0cbcefcfbb8a
+
+{"success":false,"code":"INVALID_CREDENTIALS","message":"Invalid credentials."}

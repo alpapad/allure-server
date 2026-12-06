@@ -1,0 +1,15 @@
+POST http://127.0.0.1:18080/api/auth/register
+Accept-Language: en
+X-App-Version: 1.5.3
+Content-Type: application/json
+
+{"name":"","email":"anna-1795292319307-3@e2e.monnett.test","password":"<redacted>","date_of_birth":"1996-01-01","tos_accepted":true}
+--> 200 (240 ms)
+connection: keep-alive
+content-length: 116
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:49 GMT
+server: nginx/1.27.5
+x-request-id: 0f513e01-102b-4a95-9719-dca67f32cdbd
+
+{"success":true,"code":"OK","message":"Registration successful. Please verify your email to activate your account."}

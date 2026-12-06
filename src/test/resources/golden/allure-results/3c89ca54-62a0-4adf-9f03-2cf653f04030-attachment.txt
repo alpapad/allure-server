@@ -1,0 +1,14 @@
+GET http://127.0.0.1:18080/api/user
+Accept-Language: en
+X-App-Version: 1.5.3
+
+
+--> 401 (4 ms)
+connection: keep-alive
+content-length: 86
+content-type: application/json
+date: Sat, 21 Nov 2026 20:18:43 GMT
+server: nginx/1.27.5
+x-request-id: 27664f15-4ef8-4c65-9980-807d91d0f244
+
+{"error":{"status":401,"name":"UnauthorizedError","message":"You must be logged in."}}

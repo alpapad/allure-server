@@ -1,0 +1,15 @@
+POST http://127.0.0.1:18080/api/send-otp
+Accept-Language: en
+X-App-Version: 1.5.3
+Content-Type: application/json
+
+{"email":"anna-1795292319307-3@e2e.monnett.test","type":"register"}
+--> 200 (26 ms)
+connection: keep-alive
+content-length: 82
+content-type: application/json;charset=UTF-8
+date: Sat, 21 Nov 2026 20:18:49 GMT
+server: nginx/1.27.5
+x-request-id: ca7fcd35-0699-411c-9153-0ffcde934f71
+
+{"message":"An OTP has been sent to the specified email address.","code_length":4}
