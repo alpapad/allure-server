@@ -90,6 +90,6 @@ services:
       ### Database
       # H2 file database under /allure/allure/db, created on first start. No configuration needed.
       # Use docker-compose.yml for the PostgreSQL variant.
-      # SPRING_DATASOURCE_URL: "jdbc:h2:file:./allure/db"
+      # SPRING_DATASOURCE_URL: "jdbc:h2:file:./allure/db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH"
       # SPRING_DATASOURCE_USERNAME: sa
       # SPRING_DATASOURCE_PASSWORD: ""

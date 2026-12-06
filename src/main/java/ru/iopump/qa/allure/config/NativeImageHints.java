@@ -58,6 +58,8 @@ public class NativeImageHints implements RuntimeHintsRegistrar {
         "brew-brand/*",
         "icons/*",
         "config/*",
+        // Flyway SQL migrations.
+        "db/migration/*",
     };
 
     @Override

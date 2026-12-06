@@ -48,6 +48,7 @@ dependencies {
     /* Spring Boot — all versions managed by Spring Boot BOM. */
     implementation('org.springframework.boot:spring-boot-starter-webmvc') { exclude group: 'ch.qos.logback' }
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
     /* Actuator — exposes /actuator/health for the Docker HEALTHCHECK. */
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
@@ -71,6 +72,7 @@ dependencies {
     runtimeOnly 'ch.qos.logback:logback-classic'
     runtimeOnly 'com.h2database:h2'
     runtimeOnly 'org.postgresql:postgresql'
+    runtimeOnly 'org.flywaydb:flyway-database-postgresql'
     /* Testing — versions managed by Spring Boot BOM. */
     testImplementation 'org.assertj:assertj-core'
     /* Boot 4 splits the test slices per technology (@WebMvcTest, @DataJpaTest, security test support). */
@@ -78,6 +80,9 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
 
     implementation 'org.springframework.boot:spring-boot-starter'
     /* spring-boot-loader-tools removed: no code uses it, and the Boot 4 BOM no longer manages it.

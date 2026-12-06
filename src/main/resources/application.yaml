@@ -14,7 +14,9 @@ spring:
       filter:
         enabled: true
   datasource:
-    url: "jdbc:h2:file:./allure/db"
+    # MODE=PostgreSQL and DATABASE_TO_LOWER=TRUE are required: the Flyway migrations are PostgreSQL SQL.
+    # Do not change DATABASE_TO_LOWER on an existing database. H2UrlGuard stops the start without these flags.
+    url: "jdbc:h2:file:./allure/db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH"
     # H2 default username
     username: sa
     # H2 default password (empty)
@@ -26,7 +28,10 @@ spring:
   jpa:
     database: H2
     show-sql: false
-    hibernate.ddl-auto: update
+    hibernate.ddl-auto: validate
+  flyway:
+    # A migration with an older timestamp that is merged later still runs.
+    out-of-order: true
   cloud:
     openfeign:
       client:

@@ -571,7 +571,7 @@ environment variable for them.
 
 | Property | Env var | Type | Default | Description |
 |---|---|---|---|---|
-| `spring.datasource.url` | `SPRING_DATASOURCE_URL` | string | `jdbc:h2:file:./allure/db` | JDBC URL. The H2 file is created on first startup. PostgreSQL is supported |
+| `spring.datasource.url` | `SPRING_DATASOURCE_URL` | string | `jdbc:h2:file:./allure/db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH` | JDBC URL. The H2 file is created on first startup. PostgreSQL is supported. For H2 the URL must have `MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE`, or the start stops. Flyway makes the schema and starts on an empty database only. `spring.jpa.hibernate.ddl-auto` is `validate`. An old database that `ddl-auto: update` made is not supported |
 | `spring.datasource.username` | `SPRING_DATASOURCE_USERNAME` | string | `sa` | Database user |
 | `spring.datasource.password` | `SPRING_DATASOURCE_PASSWORD` | string | empty | Database password |
 | `spring.jpa.database` | `SPRING_JPA_DATABASE` | string | `H2` | Hibernate dialect selector. Set to `postgresql` with a PostgreSQL URL |

@@ -1,0 +1,1 @@
+org.springframework.boot.EnvironmentPostProcessor=ru.iopump.qa.allure.config.H2UrlGuard

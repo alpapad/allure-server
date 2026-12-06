@@ -39,8 +39,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       # Overrides the H2 default in application.yaml so Hibernate picks the PostgreSQL dialect.
       SPRING_JPA_DATABASE: postgresql
-      # SPRING_JPA_HIBERNATE_DDL_AUTO unset on purpose: application.yaml sets ddl-auto: update for
-      # every profile (no Flyway/Liquibase); use the _AUTO spelling, a shell cannot export DDL-AUTO.
+      # SPRING_JPA_HIBERNATE_DDL_AUTO unset on purpose: application.yaml sets ddl-auto: validate for
+      # every profile (Flyway makes the schema); use the _AUTO spelling, a shell cannot export DDL-AUTO.
 
       # JVM sizing. Dockerfile default is the same value.
       JAVA_OPTS: "-Xms256m -Xmx2048m"
