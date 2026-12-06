@@ -13,6 +13,7 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+// Modified by allure-server
 package io.qameta.allure.core;
 
 import freemarker.template.Template;
@@ -36,7 +37,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -82,10 +82,6 @@ public class ReportWebPlugin implements Aggregator {
             final Template template = context.getValue().getTemplate("index.html.ftl");
             final Map<String, Object> dataModel = new HashMap<>();
             dataModel.put(Constants.PLUGINS_DIR, pluginConfigurations);
-            final Boolean noAnalytics = Optional.ofNullable(System.getenv(Constants.NO_ANALYTICS))
-                    .map(Boolean::parseBoolean)
-                    .orElse(false);
-            dataModel.put(Constants.NO_ANALYTICS, noAnalytics);
             dataModel.put("reportUuid", configuration.getUuid());
             dataModel.put("allureVersion", configuration.getVersion());
             template.process(dataModel, writer);

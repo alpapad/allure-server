@@ -61,7 +61,6 @@ dependencies {
     implementation "io.qameta.allure:allure-model:$allureVersion"
     implementation "javax.xml.bind:jaxb-api:$jaxbApiVersion"
     implementation "org.allurefw:allure1-model:$allure1ModelVersion"
-    implementation "org.apache.httpcomponents:httpclient:$httpClientVersion"
     implementation 'org.freemarker:freemarker'
     implementation "org.jsoup:jsoup:$jsoupVersion"
 

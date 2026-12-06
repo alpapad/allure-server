@@ -13,6 +13,7 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+// Modified by allure-server
 package io.qameta.allure;
 
 import java.util.stream.Collectors;
@@ -53,11 +54,6 @@ public final class Constants {
      * The name of directory with historical data.
      */
     public static final String HISTORY_DIR = "history";
-
-    /**
-     * The name of environment variable that disables analytics.
-     */
-    public static final String NO_ANALYTICS = "ALLURE_NO_ANALYTICS";
 
     private Constants() {
         throw new IllegalStateException("Do not instance");

@@ -13,10 +13,10 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+// Modified by allure-server
 package io.qameta.allure.core;
 
 import freemarker.template.Template;
-import io.qameta.allure.Constants;
 import io.qameta.allure.PluginConfiguration;
 import io.qameta.allure.ReportGenerationException;
 import io.qameta.allure.ReportStorage;
@@ -37,7 +37,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * @author charlie (Dmitry Baev).
@@ -142,11 +141,6 @@ public class ReportWebGenerator {
 
                 dataModel.put("reportDataFiles", reportDataFiles);
             }
-
-            final boolean analyticsDisable = Optional.ofNullable(System.getenv(Constants.NO_ANALYTICS))
-                    .map(Boolean::parseBoolean)
-                    .orElse(false);
-            dataModel.put("analyticsDisable", analyticsDisable);
 
             dataModel.put("reportUuid", configuration.getUuid());
             dataModel.put("reportName", configuration.getReportName());

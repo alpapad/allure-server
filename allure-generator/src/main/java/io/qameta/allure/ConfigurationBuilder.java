@@ -13,6 +13,7 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+// Modified by allure-server
 package io.qameta.allure;
 
 import io.qameta.allure.allure1.Allure1Plugin;
@@ -33,15 +34,11 @@ import io.qameta.allure.duration.DurationPlugin;
 import io.qameta.allure.duration.DurationTrendPlugin;
 import io.qameta.allure.environment.Allure1EnvironmentPlugin;
 import io.qameta.allure.executor.ExecutorPlugin;
-import io.qameta.allure.ga.GaPlugin;
 import io.qameta.allure.history.HistoryPlugin;
 import io.qameta.allure.history.HistoryTrendPlugin;
 import io.qameta.allure.idea.IdeaLinksPlugin;
-import io.qameta.allure.influxdb.InfluxDbExportPlugin;
 import io.qameta.allure.launch.LaunchPlugin;
-import io.qameta.allure.mail.MailPlugin;
 import io.qameta.allure.owner.OwnerPlugin;
-import io.qameta.allure.prometheus.PrometheusExportPlugin;
 import io.qameta.allure.retry.RetryPlugin;
 import io.qameta.allure.retry.RetryTrendPlugin;
 import io.qameta.allure.severity.SeverityPlugin;
@@ -100,16 +97,12 @@ public class ConfigurationBuilder {
             new SuitesPlugin(),
             new TestsResultsPlugin(),
             new AttachmentsPlugin(),
-            new MailPlugin(),
-            new InfluxDbExportPlugin(),
-            new PrometheusExportPlugin(),
             new SummaryPlugin(),
             new ExecutorPlugin(),
             new LaunchPlugin(),
             new Allure1Plugin(),
             new Allure1EnvironmentPlugin(),
-            new Allure2Plugin(),
-            new GaPlugin()
+            new Allure2Plugin()
     );
 
     private final List<Extension> extensions = new ArrayList<>();
@@ -176,16 +169,12 @@ public class ConfigurationBuilder {
                 new SuitesPlugin(),
                 new TestsResultsPlugin(),
                 new AttachmentsPlugin(),
-                new MailPlugin(),
-                new InfluxDbExportPlugin(),
-                new PrometheusExportPlugin(),
                 new SummaryPlugin(),
                 new ExecutorPlugin(),
                 new LaunchPlugin(),
                 new Allure1Plugin(),
                 new Allure1EnvironmentPlugin(),
-                new Allure2Plugin(),
-                new GaPlugin()
+                new Allure2Plugin()
         ));
     }
 

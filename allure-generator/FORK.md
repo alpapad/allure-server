@@ -18,13 +18,16 @@ keeps its licence header. A file that we change has the line "Modified by allure
 | --- | --- |
 | No Node build | The web assets `app.js`, `app.js.LICENSE.txt`, `styles.css` and `favicon.ico` are copied from `allure-generator-2.39.0.jar` (Maven Central). They are equal byte for byte to the files in that jar. The `javascript` sources, `package.json` and `webpack` files are not copied. |
 | `allure-version.txt` | It has `2.39.0` in place of `#project.version#`. The upstream build replaces the token, and our build does not. The file is equal to the file in the 2.39.0 jar. |
-| Build | Gradle Groovy DSL, the Java 25 toolchain of the root project and `io.freefair.lombok`. No `release 8`. No Checkstyle, Spotless, SpotBugs, PMD or `node` plugin. No publishing. Library versions are in `gradle/dependencies.gradle`. |
+| Build | Gradle Groovy DSL, the Java 25 toolchain of the root project and `io.freefair.lombok`. No `release 8`. No Checkstyle, Spotless, SpotBugs, PMD or `node` plugin. No publishing. The `httpclient` dependency is removed (only the GA plugin used it). Library versions are in `gradle/dependencies.gradle`. |
 | Plugin sources | The Java sources of the plugins `behaviors`, `packages`, `junit-xml`, `xunit-xml`, `trx`, `xctest`, `jira` and `xray`, and of `allure-jira-commons`, are in `plugins/`. `build.gradle` compiles them into this project. The Java package names are as in upstream. There is no distribution zip. |
 | Plugin folders | The folders in `src/main/resources/plugins` of the root project keep only `allure-plugin.yml` and `static/`. The plugin jars and the `lib/` folders are removed. |
 | Plugin version | The plugins move from 2.29.0 to 2.39.0. The static files of `behaviors-plugin` and `packages-plugin` are the 2.39.0 files (a `hu` translation is added). `screen-diff-plugin` is the same as in 2.39.0. `custom-logo-plugin` keeps our static files. `shadow-html-plugin` is not an upstream plugin. |
 | retrofit | `retrofit` and `converter-jackson` are 3.0.0 as in upstream 2.39.0 (in place of 2.11.0). The Spring Cloud BOM of the server sets `okhttp` to 4.12.1. Upstream uses `okhttp` 5.3.2. |
 | xmlwise | `xmlwise:xmlwise:1.2.11` comes from Maven Central as a dependency. It is not a file dependency. |
-| Source changes | None. All Java files are equal to upstream. |
+| Source changes | Each changed Java file has the line "Modified by allure-server" under its licence header. The template file index.html.ftl has no such line. See the next three rows. |
+| Deleted code | `ga/` (`GaPlugin`, `GaEvent`, `GaParameters`, `GaRequest`), `mail/MailPlugin.java` and `tpl/mail.html.ftl`, `influxdb/` (`InfluxDbExportPlugin`, `InfluxDbMetricLine`), `prometheus/` (`PrometheusExportPlugin`, `PrometheusMetricLine`), and `DummyReportGenerator.java`. GA sends data to a third party. Mail, InfluxDB and Prometheus write `export/*` files that nobody in this project reads. The dummy generator has no user. |
+| Edited code | `ConfigurationBuilder` (plugin lists), `ReportWebPlugin` and `ReportWebGenerator` (no `NO_ANALYTICS` and no `analyticsDisable`), `tpl/index.html.ftl` (no `gtag` script), and `Constants` in `allure-plugin-api` (no `NO_ANALYTICS`). |
+| Export files | The `export/` files `mail.html`, `influxDbData.txt` and `prometheusData.txt` are not in new reports. |
 
 ## Not copied
 
@@ -35,7 +38,8 @@ sources, and the plugins that the server does not use.
 
 `GoldenReportTest` (root project) makes a report with this generator and a report with upstream 2.39.0
 (`allure-commandline`, test only) from the same results. It compares the folders `data` and `widgets` and
-the web assets.
+the web assets. The compare does not include `export/` and `index.html`, so the dropped outputs do not fail it.
+`NoAnalyticsTest` checks that the removed classes and outputs are not present.
 
 Each `test` run of the root project depends on the task `unpackUpstreamAllureCli`. The first time, this task
 downloads `allure-commandline` 2.39.0 from Maven Central. A machine that is offline and has no Gradle cache

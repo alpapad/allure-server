@@ -2,7 +2,6 @@
 <#-- @ftlvariable name="stylesUrls" type="java.lang.String[]" -->
 <#-- @ftlvariable name="jsUrls" type="java.lang.String[]" -->
 <#-- @ftlvariable name="reportDataFiles" type="java.util.Map<java.lang.String,java.lang.String>" -->
-<#-- @ftlvariable name="analyticsDisable" type="boolean" -->
 <#-- @ftlvariable name="allureVersion" type="java.lang.String" -->
 <#-- @ftlvariable name="reportUuid" type="java.lang.String" -->
 <#-- @ftlvariable name="reportName" type="java.lang.String" -->
@@ -28,19 +27,6 @@
     <#list jsUrls as jsUrl>
     <script src="${jsUrl}"></script>
     </#list>
-    <#if analyticsDisable == false>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-FVWC4GKEYS"></script>
-    </#if>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', 'G-FVWC4GKEYS', {
-          'allureVersion': '${allureVersion}',
-          'reportUuid': '${reportUuid}',
-          'single_file': ${reportDataFiles?has_content?string}
-        });
-    </script>
     <#if reportDataFiles?has_content>
     <script async>
         window.reportDataReady = false;

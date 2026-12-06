@@ -34,9 +34,9 @@ import java.util.function.Supplier;
  *
  * <p>The Allure {@link DefaultPluginLoader} loads the extension classes of a plugin from the jars in
  * the plugin folder with a new {@code URLClassLoader}. A native image cannot load classes at run time,
- * so this loader makes the extensions of the bundled plugins with their constructors: their jars are
- * on the application class path (see gradle/dependencies.gradle). The static files are still read from
- * the plugin folder.
+ * so this loader makes the extensions of the bundled plugins with their constructors: the classes of the
+ * bundled plugins are compiled into the {@code allure-generator} project. The static files are still read
+ * from the plugin folder.
  *
  * <p>An extension class that is not bundled is loaded from the application class loader. If that is not
  * possible, the JVM falls back to the Allure {@link DefaultPluginLoader} (jars in the plugin folder). A

@@ -1578,65 +1578,6 @@
       "type": "io.qameta.allure.entity.Timeable"
     },
     {
-      "type": "io.qameta.allure.ga.GaEvent",
-      "methods": [
-        {
-          "name": "getName",
-          "parameterTypes": []
-        },
-        {
-          "name": "getParams",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "io.qameta.allure.ga.GaParameters",
-      "methods": [
-        {
-          "name": "getAllureVersion",
-          "parameterTypes": []
-        },
-        {
-          "name": "getExecutorType",
-          "parameterTypes": []
-        },
-        {
-          "name": "getFramework",
-          "parameterTypes": []
-        },
-        {
-          "name": "getLanguage",
-          "parameterTypes": []
-        },
-        {
-          "name": "getReportUuid",
-          "parameterTypes": []
-        },
-        {
-          "name": "getResultsCount",
-          "parameterTypes": []
-        },
-        {
-          "name": "getResultsFormat",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "io.qameta.allure.ga.GaRequest",
-      "methods": [
-        {
-          "name": "getClientId",
-          "parameterTypes": []
-        },
-        {
-          "name": "getEvents",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "io.qameta.allure.history.HistoryData",
       "methods": [
         {
@@ -16489,9 +16430,6 @@
       "glob": "org/apache/coyote/http11/filters/LocalStrings.properties"
     },
     {
-      "glob": "org/apache/http/client/version.properties"
-    },
-    {
       "glob": "org/apache/naming/LocalStrings.properties"
     },
     {
@@ -16721,9 +16659,6 @@
     },
     {
       "glob": "tpl/index.html.ftl"
-    },
-    {
-      "glob": "tpl/mail.html.ftl"
     },
     {
       "module": "java.base",
