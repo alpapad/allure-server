@@ -87,8 +87,20 @@ public final class AllureReportGenerator {
         return StringUtils.substringAfterLast(string, "plugins/");
     }
 
-    @SneakyThrows
+    /** The id of the banner plugin. Only a live report has it. */
+    static final String LIVE_RUN_PLUGIN_ID = "live-run";
+
     static List<Plugin> loadPlugins(Resource logo) {
+        return loadPlugins(logo, false);
+    }
+
+    /**
+     * Loads the plugins.
+     *
+     * @param live true for a live report. A final report (false) never has the banner plugin {@code live-run}.
+     */
+    @SneakyThrows
+    static List<Plugin> loadPlugins(Resource logo, boolean live) {
         final Path pluginsDirectory = Optional.ofNullable(System.getProperty("allure.plugins.directory"))
             .map(Paths::get)
             .filter(Files::isDirectory)
@@ -102,6 +114,7 @@ public final class AllureReportGenerator {
                 .sorted()
                 .map(loader::loadPlugin)
                 .flatMap(Optional::stream)
+                .filter(p -> live || p.getConfig() == null || !LIVE_RUN_PLUGIN_ID.equals(p.getConfig().getId()))
                 .peek(p -> log.info("Found {} plugin", p.getConfig()))
                 .collect(Collectors.toList());
             if (logo != null && plugins.stream().noneMatch(LogoPlugin::isLogoPlugin)) {

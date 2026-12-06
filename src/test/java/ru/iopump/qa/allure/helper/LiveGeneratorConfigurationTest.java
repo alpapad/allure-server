@@ -67,6 +67,25 @@ class LiveGeneratorConfigurationTest {
         }
     }
 
+    @Test
+    @DisplayName("should add data/live-run.json and the banner plugin to a live zip, and keep the banner out of a final report")
+    void bannerOnlyInLive(@TempDir Path dir) throws IOException {
+        final Path results = dir.resolve("results");
+        GoldenSupport.writeResult(results, "00000000-0000-0000-0000-000000000002", "h-2", "passed", null,
+            1_700_000_000_000L, 1_700_000_000_010L);
+        final Path zip = dir.resolve("live/v3.zip");
+        final byte[] json = "{\"version\":3,\"results\":1}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        generator().generate(zip, List.of(results), java.util.Map.of("data/live-run.json", json));
+
+        assertThat(GoldenSupport.readZipEntry(zip, "data/live-run.json")).contains("\"version\":3", "\"results\":1");
+        assertThat(GoldenSupport.readZipEntry(zip, "plugin/live-run/index.js")).contains("live-run.json");
+        assertThat(AllureReportGenerator.loadPlugins(null, true)).extracting(p -> p.getConfig().getId())
+            .contains("live-run");
+        assertThat(AllureReportGenerator.loadPlugins(null)).extracting(p -> p.getConfig().getId())
+            .doesNotContain("live-run");
+    }
+
     private static List<String> testCaseNames(Path zip) throws IOException {
         try (java.util.zip.ZipFile file = new java.util.zip.ZipFile(zip.toFile())) {
             return java.util.Collections.list(file.entries()).stream().map(java.util.zip.ZipEntry::getName)

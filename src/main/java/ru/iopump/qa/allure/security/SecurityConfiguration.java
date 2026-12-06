@@ -221,7 +221,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/app/signin").authenticated();
                     // Mutations additionally require an authenticated, non-guest principal:
                     // CSRF alone only proves same-origin, not who is acting.
-                    it.requestMatchers(HttpMethod.POST, "/app/reports/**", "/app/results/**")
+                    it.requestMatchers(HttpMethod.POST, "/app/reports/**", "/app/results/**", "/app/runs/**")
                             .access(mutationAuthorizationManager)
                         .requestMatchers(HttpMethod.DELETE, "/app/reports/**", "/app/results/**")
                             .access(mutationAuthorizationManager)

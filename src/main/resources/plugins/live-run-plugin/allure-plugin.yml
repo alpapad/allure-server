@@ -1,0 +1,7 @@
+id: live-run
+name: Live run banner
+description: Shows the state of an open run and offers a reload when a newer live version exists
+jsFiles:
+  - index.js
+cssFiles:
+  - styles.css

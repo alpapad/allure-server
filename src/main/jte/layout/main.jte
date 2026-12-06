@@ -57,6 +57,8 @@
              class="px-3 py-1.5 rounded-md transition-colors ${"reports".equals(activeNav) ? "bg-surface text-primary font-semibold" : "text-text-muted hover:text-text hover:bg-surface"}">Reports</a>
           <a href="/app/results"
              class="px-3 py-1.5 rounded-md transition-colors ${"results".equals(activeNav) ? "bg-surface text-primary font-semibold" : "text-text-muted hover:text-text hover:bg-surface"}">Results</a>
+          <a href="/app/runs"
+             class="px-3 py-1.5 rounded-md transition-colors ${"runs".equals(activeNav) ? "bg-surface text-primary font-semibold" : "text-text-muted hover:text-text hover:bg-surface"}">Runs</a>
           <a href="/app/about"
              class="px-3 py-1.5 rounded-md transition-colors ${"about".equals(activeNav) ? "bg-surface text-primary font-semibold" : "text-text-muted hover:text-text hover:bg-surface"}">About</a>
           <a href="/swagger-ui.html" target="_blank" rel="noopener"

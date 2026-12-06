@@ -71,6 +71,8 @@ public class LiveRenderService {
 
     private static final String RESULT_SUFFIX = "-result.json";
     private static final String EXECUTOR_FILE = "ci-executor.json";
+    /** The zip entry that the banner of the live report reads. */
+    static final String LIVE_RUN_FILE = "data/live-run.json";
 
     private final RunRepository runs;
     private final RunFileStore store;
@@ -269,7 +271,7 @@ public class LiveRenderService {
             log.info("Run {}: live render of version {} starts, {} results", runId, n, results);
             versions.ensureDir(runId);
             final Path zip = versions.zipPath(runId, n);
-            generator.generate(zip, dirs);
+            generator.generate(zip, dirs, Map.of(LIVE_RUN_FILE, liveRunJson(runId, n, results, t0)));
             if (!Files.isRegularFile(zip)) {
                 throw new IllegalStateException("the live generator made no zip file");
             }
@@ -331,6 +333,17 @@ public class LiveRenderService {
             return walk.filter(p -> p.getFileName().toString().endsWith(RESULT_SUFFIX) && Files.isRegularFile(p))
                 .count();
         }
+    }
+
+    /** The content of {@code data/live-run.json}: the data that the banner shows. The status is for information. */
+    private byte[] liveRunJson(UUID runId, int version, long results, Instant renderedAt) {
+        final Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("runId", runId.toString());
+        data.put("version", version);
+        data.put("results", results);
+        data.put("renderedAt", renderedAt.toString());
+        data.put("status", RunStatus.OPEN.name());
+        return mapper.writeValueAsBytes(data);
     }
 
     /** Writes the executor file. The report name has the mark "(live)". */

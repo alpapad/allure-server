@@ -35,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -116,12 +117,12 @@ class LiveRenderPublishTest extends LiveRenderTestBase {
             pushResult(run.getId());
             clock.advance(Duration.ofSeconds(60));
         }
-        verify(generator, never()).generate(any(), anyList());
+        verify(generator, never()).generate(any(), anyList(), anyMap());
         assertThat(row(run.getId()).getLiveVersion()).isZero();
 
         renderAndWait(run.getId());
 
-        verify(generator, times(1)).generate(any(), anyList());
+        verify(generator, times(1)).generate(any(), anyList(), anyMap());
         assertThat(row(run.getId()).getLiveVersion()).isEqualTo(1);
     }
 
@@ -130,33 +131,33 @@ class LiveRenderPublishTest extends LiveRenderTestBase {
     void keepWarm() {
         final RunEntity run = runWithResults(1);
         live.keepWarm();
-        verify(generator, never()).generate(any(), anyList());
+        verify(generator, never()).generate(any(), anyList(), anyMap());
 
         // The flag is off: a look 4 minutes ago does nothing.
         viewers.touch(run.getId(), clock.instant().minus(Duration.ofMinutes(4)));
         live.keepWarm();
-        verify(generator, never()).generate(any(), anyList());
+        verify(generator, never()).generate(any(), anyList(), anyMap());
         assertThat(row(run.getId()).getLiveVersion()).isZero();
 
         properties.getLive().setKeepWarm(true);
         viewers.forget(run.getId());
         viewers.touch(run.getId(), clock.instant().minus(Duration.ofMinutes(6)));
         live.keepWarm();
-        verify(generator, never()).generate(any(), anyList());
+        verify(generator, never()).generate(any(), anyList(), anyMap());
 
         viewers.touch(run.getId(), clock.instant().minus(Duration.ofMinutes(4)));
         viewers.forget(run.getId());
         viewers.touch(run.getId(), clock.instant().minus(Duration.ofMinutes(4)));
         live.keepWarm();
         waitUntilIdle(run.getId());
-        verify(generator, times(1)).generate(any(), anyList());
+        verify(generator, times(1)).generate(any(), anyList(), anyMap());
         assertThat(row(run.getId()).getLiveVersion()).isEqualTo(1);
 
         // The run is clean now: keep-warm renders nothing, also with a fresh look.
         clock.advance(Duration.ofSeconds(100));
         viewers.touch(run.getId(), clock.instant());
         live.keepWarm();
-        verify(generator, times(1)).generate(any(), anyList());
+        verify(generator, times(1)).generate(any(), anyList(), anyMap());
     }
 
     ///// PUBLISH /////
@@ -188,7 +189,7 @@ class LiveRenderPublishTest extends LiveRenderTestBase {
         // No new file: the run is clean and a look renders nothing.
         clock.advance(Duration.ofSeconds(100));
         renderAndWait(id);
-        verify(generator, times(1)).generate(any(), anyList());
+        verify(generator, times(1)).generate(any(), anyList(), anyMap());
 
         pushResult(id);
         clock.advance(Duration.ofSeconds(31));
@@ -219,7 +220,7 @@ class LiveRenderPublishTest extends LiveRenderTestBase {
 
         pushResult(id);
         clock.advance(Duration.ofSeconds(31));
-        doThrow(new IllegalStateException("boom")).when(generator).generate(any(), anyList());
+        doThrow(new IllegalStateException("boom")).when(generator).generate(any(), anyList(), anyMap());
         final var failedAt = clock.instant();
         renderAndWait(id);
 
@@ -234,7 +235,7 @@ class LiveRenderPublishTest extends LiveRenderTestBase {
         clock.advance(Duration.ofSeconds(10));
         pushResult(id);
         live.signal(id);
-        verify(generator, times(2)).generate(any(), anyList());
+        verify(generator, times(2)).generate(any(), anyList(), anyMap());
     }
 
     @Test
@@ -242,7 +243,7 @@ class LiveRenderPublishTest extends LiveRenderTestBase {
     void failedFirstRenderIsRetried() {
         final RunEntity run = runWithResults(1);
         final UUID id = run.getId();
-        doThrow(new IllegalStateException("boom")).when(generator).generate(any(), anyList());
+        doThrow(new IllegalStateException("boom")).when(generator).generate(any(), anyList(), anyMap());
         renderAndWait(id);
 
         assertThat(row(id).getLiveVersion()).isZero();
@@ -252,12 +253,12 @@ class LiveRenderPublishTest extends LiveRenderTestBase {
         clock.advance(Duration.ofSeconds(10));
         live.signal(id);
         waitUntilIdle(id);
-        verify(generator, times(1)).generate(any(), anyList());
+        verify(generator, times(1)).generate(any(), anyList(), anyMap());
 
         reset(generator);
         clock.advance(Duration.ofSeconds(31));
         renderAndWait(id);
-        verify(generator, times(1)).generate(any(), anyList());
+        verify(generator, times(1)).generate(any(), anyList(), anyMap());
         assertThat(row(id).getLiveVersion()).isEqualTo(1);
         assertThat(versions.zipPath(id, 1)).isRegularFile();
     }
@@ -276,7 +277,7 @@ class LiveRenderPublishTest extends LiveRenderTestBase {
             properties.getLive())).isFalse();
         live.signal(id);
         waitUntilIdle(id);
-        verify(generator, times(1)).generate(any(), anyList());
+        verify(generator, times(1)).generate(any(), anyList(), anyMap());
     }
 
     @Test
@@ -332,7 +333,7 @@ class LiveRenderPublishTest extends LiveRenderTestBase {
         mockMvc.perform(get("/allure/runs/{id}/", dead.getId())).andExpect(status().isNotFound());
         mockMvc.perform(get("/allure/runs/{id}/version.json", dead.getId())).andExpect(status().isNotFound());
         assertThat(viewers.lastLook(dead.getId())).isEmpty();
-        verify(generator, never()).generate(any(), anyList());
+        verify(generator, never()).generate(any(), anyList(), anyMap());
     }
 
     @Test

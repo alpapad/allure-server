@@ -38,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.doAnswer;
 
 /** Helpers of the live render tests: open a live run, push results, a generator double that blocks. */
@@ -136,7 +137,7 @@ public abstract class LiveRenderTestBase extends RunApiTestSupport {
         public final AtomicInteger calls = new AtomicInteger();
 
         public void install(LiveReportGenerator generator) {
-            doAnswer(this::generate).when(generator).generate(any(), anyList());
+            doAnswer(this::generate).when(generator).generate(any(), anyList(), anyMap());
         }
 
         private Path generate(InvocationOnMock invocation) throws Exception {

@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -52,7 +53,7 @@ public class LiveReportGenerator {
         final Resource logo = allureProperties == null ? null : allureProperties.logo();
         final String title = allureProperties == null ? null : allureProperties.title();
         final List<Plugin> plugins = new ArrayList<>();
-        for (Plugin plugin : AllureReportGenerator.loadPlugins(logo)) {
+        for (Plugin plugin : AllureReportGenerator.loadPlugins(logo, true)) {
             if (plugin.getConfig() != null && EXCLUDED_PLUGIN_IDS.contains(plugin.getConfig().getId())) {
                 log.debug("The plugin '{}' is not used in a live report", plugin.getConfig().getId());
                 continue;
@@ -81,6 +82,16 @@ public class LiveReportGenerator {
      * @return the zip file
      */
     public Path generate(Path zipFile, List<Path> dirs) {
+        return generate(zipFile, dirs, Map.of());
+    }
+
+    /**
+     * Same as {@link #generate(Path, List)}, and adds the extra entries to the zip before it is complete. The banner
+     * reads one of them ({@code data/live-run.json}).
+     *
+     * @param extraEntries the name and the content of each extra zip entry
+     */
+    public Path generate(Path zipFile, List<Path> dirs, Map<String, byte[]> extraEntries) {
         try {
             final Path parent = zipFile.toAbsolutePath().getParent();
             if (parent != null) {
@@ -92,6 +103,9 @@ public class LiveReportGenerator {
         final ReportGenerator generator = new ReportGenerator(configuration);
         try (ZipReportOutput out = new ZipReportOutput(zipFile, DuplicatePolicy.KEEP_FIRST)) {
             generator.generate(out, dirs);
+            for (Map.Entry<String, byte[]> entry : extraEntries.entrySet()) {
+                out.put(entry.getKey(), entry.getValue());
+            }
             out.commit();
         }
         return zipFile;

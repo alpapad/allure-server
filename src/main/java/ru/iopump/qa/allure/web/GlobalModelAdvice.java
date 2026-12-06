@@ -29,6 +29,7 @@ import ru.iopump.qa.allure.web.dto.CurrentUserView;
 @ControllerAdvice(basePackageClasses = {
     ResultsWebController.class,
     ReportsWebController.class,
+    RunsWebController.class,
     AboutWebController.class,
     ProfileWebController.class,
     AdminUsersController.class,
