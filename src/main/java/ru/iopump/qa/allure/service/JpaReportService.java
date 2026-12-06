@@ -283,6 +283,23 @@ public class JpaReportService {
                                  @Nullable ExecutorInfo executorInfo,
                                  String baseUrl
     ) throws IOException {
+        return generate(reportPath, resultDirs, clearResults, executorInfo, baseUrl, null);
+    }
+
+    /**
+     * Same as the method without {@code reportUuid}, but the report gets the given id. A run stores the id before
+     * the call, so a restart can find the report.
+     *
+     * @param reportUuid the id of the new report, or null for a random id
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public ReportEntity generate(@NonNull String reportPath,
+                                 @NonNull List<Path> resultDirs,
+                                 boolean clearResults,
+                                 @Nullable ExecutorInfo executorInfo,
+                                 String baseUrl,
+                                 @Nullable UUID reportUuid
+    ) throws IOException {
         // Preconditions
         Preconditions.checkArgument(!resultDirs.isEmpty());
         resultDirs.forEach(i -> Preconditions.checkArgument(Files.exists(i), "Result '%s' doesn't exist", i));
@@ -290,7 +307,8 @@ public class JpaReportService {
         final ReentrantLock lock = pathLocks.computeIfAbsent(reportPath, key -> new ReentrantLock());
         lock.lock();
         try {
-            return generateLocked(reportPath, resultDirs, clearResults, executorInfo, baseUrl);
+            return generateLocked(reportPath, resultDirs, clearResults, executorInfo, baseUrl,
+                reportUuid == null ? UUID.randomUUID() : reportUuid);
         } finally {
             lock.unlock();
         }
@@ -300,10 +318,10 @@ public class JpaReportService {
                                         List<Path> resultDirs,
                                         boolean clearResults,
                                         @Nullable ExecutorInfo executorInfo,
-                                        String baseUrl
+                                        String baseUrl,
+                                        UUID uuid
     ) throws IOException {
         // New report destination and entity
-        final UUID uuid = UUID.randomUUID();
 
         // Find prev report if present
         final Collection<ReportEntity> pathReports = repository.findByPathOrderByCreatedDateTimeDesc(reportPath);

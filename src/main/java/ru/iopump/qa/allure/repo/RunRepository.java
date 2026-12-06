@@ -60,11 +60,14 @@ public interface RunRepository extends JpaRepository<RunEntity, UUID> {
                  @Param("bytes") long bytes, @Param("maxFiles") long maxFiles, @Param("maxBytes") long maxBytes,
                  @Param("now") Instant now);
 
-    /** Sets the counters to the values that were counted from the files on the disk. */
+    /**
+     * Sets the counters to the values that were counted from the files on the disk. It also works for a COMPLETED or
+     * FAILED run, because a push loads the counters before it re-opens the run.
+     */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(nativeQuery = true, value = "UPDATE app_run SET file_count = :files, result_count = :results, "
-        + "byte_count = :bytes WHERE id = :id AND status IN ('OPEN','COMPLETING')")
+        + "byte_count = :bytes WHERE id = :id AND status IN ('OPEN','COMPLETING','COMPLETED','FAILED')")
     int setCounters(@Param("id") UUID id, @Param("files") long files, @Param("results") long results,
                     @Param("bytes") long bytes);
 
@@ -75,4 +78,103 @@ public interface RunRepository extends JpaRepository<RunEntity, UUID> {
         + "WHERE id = :id AND status IN (:from)")
     int casStatus(@Param("id") UUID id, @Param("from") Collection<String> from, @Param("to") String to,
                   @Param("now") Instant now);
+
+    /** Sets the number of done batches to the number of DONE rows of the run. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE app_run SET done_batches = "
+        + "(SELECT count(*) FROM app_run_batch WHERE run_id = :id AND status = 'DONE'), updated_at = :now "
+        + "WHERE id = :id")
+    int recountDoneBatches(@Param("id") UUID id, @Param("now") Instant now);
+
+    /** Ids of the OPEN runs with no activity since {@code limit}. */
+    @Query("select r.id from RunEntity r where r.status = ru.iopump.qa.allure.entity.RunStatus.OPEN "
+        + "and r.updatedAt < :limit")
+    List<UUID> findIdleOpenIds(@Param("limit") Instant limit);
+
+    /**
+     * OPEN to COMPLETING, only when the run is still idle. A push that arrives after the select changes
+     * {@code updated_at}, so it wins.
+     */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE app_run SET status = 'COMPLETING', updated_at = :now "
+        + "WHERE id = :id AND status = 'OPEN' AND updated_at < :limit")
+    int casIdle(@Param("id") UUID id, @Param("limit") Instant limit, @Param("now") Instant now);
+
+    /** Success of the final generation. Returns 0 when the run is not COMPLETING any more (for example aborted). */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE app_run SET status = 'COMPLETED', report_uuid = :reportUuid, "
+        + "report_count = report_count + 1, completed_at = :now, pending_report_uuid = NULL, error = NULL, "
+        + "updated_at = :now WHERE id = :id AND status = 'COMPLETING'")
+    int markCompleted(@Param("id") UUID id, @Param("reportUuid") UUID reportUuid, @Param("now") Instant now);
+
+    /** Failure of the final generation. The files stay. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE app_run SET status = 'FAILED', error = :error, "
+        + "pending_report_uuid = NULL, updated_at = :now WHERE id = :id AND status = 'COMPLETING'")
+    int markFailed(@Param("id") UUID id, @Param("error") String error, @Param("now") Instant now);
+
+    /** Stores the id of the report that is being made. It does not change {@code updated_at}. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE app_run SET pending_report_uuid = :reportUuid "
+        + "WHERE id = :id AND status = 'COMPLETING'")
+    int setPending(@Param("id") UUID id, @Param("reportUuid") UUID reportUuid);
+
+    /** COMPLETED or FAILED to OPEN. {@code completed_at}, {@code report_uuid} and {@code files_deleted_at} stay. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE app_run SET status = 'OPEN', reopened_at = :now, updated_at = :now "
+        + "WHERE id = :id AND status IN ('COMPLETED','FAILED')")
+    int reopen(@Param("id") UUID id, @Param("now") Instant now);
+
+    /** Ids of the runs that were COMPLETING when the server stopped. */
+    @Query("select r.id from RunEntity r where r.status = ru.iopump.qa.allure.entity.RunStatus.COMPLETING")
+    List<UUID> findCompletingIds();
+
+    /** Ids of the runs that are COMPLETING since {@code limit} or longer. */
+    @Query("select r.id from RunEntity r where r.status = ru.iopump.qa.allure.entity.RunStatus.COMPLETING "
+        + "and r.updatedAt < :limit")
+    List<UUID> findCompletingBefore(@Param("limit") Instant limit);
+
+    /** FAILED runs that did not change since {@code limit}. */
+    @Query("select r.id from RunEntity r where r.status = ru.iopump.qa.allure.entity.RunStatus.FAILED "
+        + "and r.updatedAt < :limit")
+    List<UUID> findFailedBefore(@Param("limit") Instant limit);
+
+    /**
+     * COMPLETED runs that completed before {@code limit} and still have files. A run whose files were deleted and
+     * that was completed again (a later {@code completed_at}) has files again.
+     */
+    @Query("select r.id from RunEntity r where r.status = ru.iopump.qa.allure.entity.RunStatus.COMPLETED "
+        + "and r.completedAt < :limit and (r.filesDeletedAt is null or r.filesDeletedAt <= r.completedAt)")
+    List<UUID> findCompletedFilesBefore(@Param("limit") Instant limit);
+
+    /** COMPLETED, ABORTED and EXPIRED runs that did not change since {@code limit}. */
+    @Query("select r.id from RunEntity r where r.status in "
+        + "(ru.iopump.qa.allure.entity.RunStatus.COMPLETED, ru.iopump.qa.allure.entity.RunStatus.ABORTED, "
+        + "ru.iopump.qa.allure.entity.RunStatus.EXPIRED) and r.updatedAt < :limit")
+    List<UUID> findTerminalBefore(@Param("limit") Instant limit);
+
+    /** Marks the files of a COMPLETED run as deleted. It does not change {@code updated_at}. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE app_run SET files_deleted_at = :now "
+        + "WHERE id = :id AND status = 'COMPLETED' AND (files_deleted_at IS NULL OR files_deleted_at <= completed_at)")
+    int markFilesDeleted(@Param("id") UUID id, @Param("now") Instant now);
+
+    /** Number of rows that are COMPLETED with deleted files (0 or 1). It reads the database, not a cache. */
+    @Query("select count(r) from RunEntity r where r.id = :id "
+        + "and r.status = ru.iopump.qa.allure.entity.RunStatus.COMPLETED and r.filesDeletedAt is not null")
+    long countCompletedWithDeletedFiles(@Param("id") UUID id);
+
+    /** Deletes the row of a terminal run that did not change since {@code limit}. */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "DELETE FROM app_run WHERE id = :id "
+        + "AND status IN ('COMPLETED','ABORTED','EXPIRED') AND updated_at < :limit")
+    int deleteRow(@Param("id") UUID id, @Param("limit") Instant limit);
 }

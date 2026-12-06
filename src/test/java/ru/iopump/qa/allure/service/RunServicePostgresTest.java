@@ -1,5 +1,6 @@
 package ru.iopump.qa.allure.service;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -19,12 +20,17 @@ import ru.iopump.qa.allure.entity.RunStatus;
 import ru.iopump.qa.allure.model.RunOpenRequest;
 import ru.iopump.qa.allure.properties.AllureProperties;
 import ru.iopump.qa.allure.properties.RunProperties;
+import ru.iopump.qa.allure.repo.RunBatchRepository;
 import ru.iopump.qa.allure.repo.RunRepository;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayInputStream;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,7 +60,11 @@ class RunServicePostgresTest {
     @Autowired
     private RunRepository runs;
     @Autowired
+    private RunBatchRepository batches;
+    @Autowired
     private ObjectMapper mapper;
+    @Autowired
+    private EntityManager entityManager;
 
     @Test
     @DisplayName("should open, push, list with optional filters, join, and abort on PostgreSQL")
@@ -65,8 +75,9 @@ class RunServicePostgresTest {
         properties.setMinFreeBytes(0);
         final ZipSegmentRunFileStore store = new ZipSegmentRunFileStore(properties);
         store.init();
-        final RunService service = new RunService(runs, store, properties,
-            new AllureProperties(null, null, null, null, null, null, null), mapper);
+        final RunService service = new RunService(runs, batches, store, properties,
+            new AllureProperties(null, null, null, null, null, null, null), mapper, Clock.systemUTC(),
+            org.mockito.Mockito.mock(RunCompletionService.class), entityManager);
         final RunOpenRequest request = new RunOpenRequest();
         request.setPath(List.of("pg", "main"));
         request.setExternalId("pg-1");
@@ -87,5 +98,132 @@ class RunServicePostgresTest {
         assertThat(service.list("pg/main", null, RunStatus.ABORTED)).isEmpty();
         assertThat(service.abort(run.getId()).getStatus()).isEqualTo(RunStatus.ABORTED);
         assertThat(service.abort(run.getId()).getStatus()).isEqualTo(RunStatus.ABORTED);
+    }
+
+    private RunEntity newRun(String external, RunStatus status, Instant at) {
+        return runs.saveAndFlush(RunEntity.builder().id(UUID.randomUUID()).path("pg/sql").externalId(external)
+            .status(status).createdBy("ci").createdAt(at).updatedAt(at).build());
+    }
+
+    @Test
+    @DisplayName("should run the batch SQL on PostgreSQL: insert if absent, done, back to open, recount, delete")
+    void batchSql() {
+        final Instant now = Instant.parse("2026-12-06T10:00:00Z");
+        final RunEntity run = newRun("pg-batch", RunStatus.OPEN, now);
+        final UUID id = run.getId();
+
+        assertThat(batches.insertIfAbsent(id, "b1", now)).isEqualTo(1);
+        assertThat(batches.insertIfAbsent(id, "b1", now)).as("second insert changes nothing").isZero();
+        assertThat(batches.insertIfAbsent(id, "b2", now)).isEqualTo(1);
+        assertThat(batches.markDone(id, "b1", now)).isEqualTo(1);
+        assertThat(batches.markDone(id, "b1", now)).as("done twice").isZero();
+        assertThat(batches.markDone(id, "b2", now)).isEqualTo(1);
+        assertThat(batches.countDone(id)).isEqualTo(2);
+        assertThat(runs.recountDoneBatches(id, now.plusSeconds(1))).isEqualTo(1);
+        assertThat(runs.findById(id).orElseThrow().getDoneBatches()).isEqualTo(2);
+        assertThat(batches.reopenBatch(id, "b1")).isEqualTo(1);
+        assertThat(batches.reopenBatch(id, "b1")).isZero();
+        runs.recountDoneBatches(id, now.plusSeconds(2));
+        assertThat(runs.findById(id).orElseThrow().getDoneBatches()).isEqualTo(1);
+        assertThat(batches.deleteByRunId(id)).isEqualTo(2);
+        assertThat(batches.countDone(id)).isZero();
+    }
+
+    @Test
+    @DisplayName("should run the completion, re-open and retention SQL on PostgreSQL with the time as a parameter")
+    void completionAndRetentionSql() {
+        final Instant t0 = Instant.parse("2026-12-06T10:00:00Z");
+        final RunEntity run = newRun("pg-complete", RunStatus.OPEN, t0);
+        final UUID id = run.getId();
+
+        assertThat(runs.findIdleOpenIds(t0.minusSeconds(1))).doesNotContain(id);
+        assertThat(runs.findIdleOpenIds(t0.plusSeconds(1))).contains(id);
+        assertThat(runs.casIdle(id, t0.minusSeconds(1), t0.plusSeconds(5))).as("not idle yet").isZero();
+        assertThat(runs.casIdle(id, t0.plusSeconds(1), t0.plusSeconds(5))).isEqualTo(1);
+        assertThat(runs.findCompletingIds()).contains(id);
+        final UUID report = UUID.randomUUID();
+        assertThat(runs.setPending(id, report)).isEqualTo(1);
+        assertThat(runs.findById(id).orElseThrow().getPendingReportUuid()).isEqualTo(report);
+        assertThat(runs.markCompleted(id, report, t0.plusSeconds(10))).isEqualTo(1);
+        assertThat(runs.markCompleted(id, report, t0.plusSeconds(11))).as("second success update").isZero();
+        RunEntity stored = runs.findById(id).orElseThrow();
+        assertThat(stored.getStatus()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(stored.getReportUuid()).isEqualTo(report);
+        assertThat(stored.getReportCount()).isEqualTo(1);
+        assertThat(stored.getPendingReportUuid()).isNull();
+        assertThat(stored.getCompletedAt()).isEqualTo(t0.plusSeconds(10));
+
+        assertThat(runs.findCompletedFilesBefore(t0.plus(Duration.ofDays(7)))).contains(id);
+        assertThat(runs.findCompletedFilesBefore(t0)).doesNotContain(id);
+        assertThat(runs.reopen(id, t0.plusSeconds(20))).isEqualTo(1);
+        assertThat(runs.reopen(id, t0.plusSeconds(21))).as("already OPEN").isZero();
+        stored = runs.findById(id).orElseThrow();
+        assertThat(stored.getStatus()).isEqualTo(RunStatus.OPEN);
+        assertThat(stored.getReopenedAt()).isEqualTo(t0.plusSeconds(20));
+        assertThat(stored.getReportUuid()).as("the report of the first completion stays").isEqualTo(report);
+
+        assertThat(runs.casStatus(id, List.of("OPEN"), "COMPLETING", t0.plusSeconds(30))).isEqualTo(1);
+        assertThat(runs.markFailed(id, "the run has no result files", t0.plusSeconds(31))).isEqualTo(1);
+        assertThat(runs.markFailed(id, "again", t0.plusSeconds(32))).isZero();
+        assertThat(runs.findFailedBefore(t0.plus(Duration.ofDays(8)))).contains(id);
+        assertThat(runs.findFailedBefore(t0)).doesNotContain(id);
+        assertThat(runs.reopen(id, t0.plusSeconds(40))).as("FAILED re-opens too").isEqualTo(1);
+
+        assertThat(runs.casStatus(id, List.of("OPEN"), "COMPLETING", t0.plusSeconds(50))).isEqualTo(1);
+        assertThat(runs.markCompleted(id, UUID.randomUUID(), t0.plusSeconds(51))).isEqualTo(1);
+        assertThat(runs.markFilesDeleted(id, t0.plusSeconds(60))).isEqualTo(1);
+        assertThat(runs.markFilesDeleted(id, t0.plusSeconds(61))).isZero();
+        assertThat(runs.findCompletedFilesBefore(t0.plus(Duration.ofDays(30)))).doesNotContain(id);
+        assertThat(runs.countCompletedWithDeletedFiles(id)).isEqualTo(1);
+        // Re-open and complete again: the files are there again and the retention takes them once more.
+        assertThat(runs.reopen(id, t0.plusSeconds(70))).isEqualTo(1);
+        assertThat(runs.countCompletedWithDeletedFiles(id)).isZero();
+        assertThat(runs.casStatus(id, List.of("OPEN"), "COMPLETING", t0.plusSeconds(71))).isEqualTo(1);
+        assertThat(runs.findCompletingBefore(t0.plusSeconds(72))).contains(id);
+        assertThat(runs.findCompletingBefore(t0)).doesNotContain(id);
+        assertThat(runs.markCompleted(id, UUID.randomUUID(), t0.plusSeconds(80))).isEqualTo(1);
+        assertThat(runs.findCompletedFilesBefore(t0.plus(Duration.ofDays(30)))).contains(id);
+        assertThat(runs.markFilesDeleted(id, t0.plusSeconds(90))).isEqualTo(1);
+        assertThat(runs.markFilesDeleted(id, t0.plusSeconds(91))).isZero();
+        assertThat(runs.findCompletedFilesBefore(t0.plus(Duration.ofDays(30)))).doesNotContain(id);
+        assertThat(runs.findTerminalBefore(t0.plus(Duration.ofDays(91)))).contains(id);
+        assertThat(runs.findTerminalBefore(t0)).doesNotContain(id);
+        assertThat(runs.deleteRow(id, t0)).as("changed after the limit").isZero();
+        assertThat(runs.deleteRow(id, t0.plus(Duration.ofDays(91)))).isEqualTo(1);
+        assertThat(runs.findById(id)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("should re-open a COMPLETED run with a push, send the batch back to not done, and make the done call work on PostgreSQL")
+    void reopenAndBatchesThroughService() {
+        final RunProperties properties = new RunProperties();
+        properties.setDir(root.resolve("runs2"));
+        properties.setTmpDir(root.resolve("tmp2"));
+        properties.setMinFreeBytes(0);
+        final ZipSegmentRunFileStore store = new ZipSegmentRunFileStore(properties);
+        store.init();
+        final RunCompletionService completion = org.mockito.Mockito.mock(RunCompletionService.class);
+        final RunService service = new RunService(runs, batches, store, properties,
+            new AllureProperties(null, null, null, null, null, null, null), mapper, Clock.systemUTC(), completion,
+            entityManager);
+        final RunOpenRequest request = new RunOpenRequest();
+        request.setPath(List.of("pg", "reopen"));
+        request.setExternalId("pg-reopen");
+        request.setExpectedBatches(3);
+        final RunEntity run = service.openOrJoin(request, "ci", "http://host/").run();
+        final byte[] one = {'{', '}'};
+        service.pushOne(run.getId(), "a-result.json", 2, new ByteArrayInputStream(one), "b1");
+        service.batchDone(run.getId(), "b1");
+        assertThat(service.get(run.getId()).getDoneBatches()).isEqualTo(1);
+        runs.casStatus(run.getId(), List.of("OPEN"), "COMPLETING", Instant.now());
+        runs.markCompleted(run.getId(), UUID.randomUUID(), Instant.now());
+
+        service.pushOne(run.getId(), "b-result.json", 2, new ByteArrayInputStream(one), "b1");
+
+        final RunEntity after = service.get(run.getId());
+        assertThat(after.getStatus()).isEqualTo(RunStatus.OPEN);
+        assertThat(after.getReopenedAt()).isNotNull();
+        assertThat(after.getDoneBatches()).as("b1 pushed again: not done").isZero();
+        assertThat(after.getFileCount()).isEqualTo(2);
     }
 }

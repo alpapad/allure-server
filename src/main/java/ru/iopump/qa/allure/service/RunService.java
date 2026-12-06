@@ -1,5 +1,6 @@
 package ru.iopump.qa.allure.service;
 
+import jakarta.persistence.EntityManager;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -14,6 +15,7 @@ import ru.iopump.qa.allure.model.PushResponse.RejectedEntry;
 import ru.iopump.qa.allure.model.RunOpenRequest;
 import ru.iopump.qa.allure.properties.AllureProperties;
 import ru.iopump.qa.allure.properties.RunProperties;
+import ru.iopump.qa.allure.repo.RunBatchRepository;
 import ru.iopump.qa.allure.repo.RunRepository;
 import ru.iopump.qa.allure.service.RunFileStore.NamedSource;
 import ru.iopump.qa.allure.service.RunFileStore.Staged;
@@ -27,6 +29,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.FileStore;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -63,18 +66,27 @@ public class RunService {
     private static final EnumSet<RunStatus> OPEN_STATUSES = EnumSet.of(RunStatus.OPEN, RunStatus.COMPLETING);
 
     private final RunRepository repository;
+    private final RunBatchRepository batches;
     private final RunFileStore store;
     private final RunProperties properties;
     private final AllureProperties allureProperties;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
+    private final RunCompletionService completionService;
+    private final EntityManager entityManager;
 
-    public RunService(RunRepository repository, RunFileStore store, RunProperties properties,
-                      AllureProperties allureProperties, ObjectMapper objectMapper) {
+    public RunService(RunRepository repository, RunBatchRepository batches, RunFileStore store,
+                      RunProperties properties, AllureProperties allureProperties, ObjectMapper objectMapper,
+                      Clock clock, RunCompletionService completionService, EntityManager entityManager) {
         this.repository = repository;
+        this.batches = batches;
         this.store = store;
         this.properties = properties;
         this.allureProperties = allureProperties;
         this.objectMapper = objectMapper;
+        this.clock = clock;
+        this.completionService = completionService;
+        this.entityManager = entityManager;
     }
 
     ///// OPEN / JOIN /////
@@ -103,7 +115,7 @@ public class RunService {
         if (repository.countByStatusIn(OPEN_STATUSES) >= properties.getMaxOpenRuns()) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "too many open runs");
         }
-        final Instant now = Instant.now();
+        final Instant now = clock.instant();
         final RunEntity run = RunEntity.builder()
             .id(UUID.randomUUID())
             .path(path)
@@ -150,6 +162,9 @@ public class RunService {
     ///// READ /////
 
     public RunEntity get(UUID id) {
+        // Read the row again: a completion in another thread may have changed it since this thread read it. All
+        // writes of a run are native updates, so the persistence context holds no change that could get lost.
+        entityManager.clear();
         return repository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "run not found"));
     }
@@ -168,8 +183,7 @@ public class RunService {
             throw bad("file name refused: " + checked.reason());
         }
         validateBatch(batch);
-        final RunEntity run = get(id);
-        ensureAcceptsFiles(run);
+        ensureAcceptsFiles(id, statusOf(id));
         loadCounters(id);
         if (declaredLength > properties.getMaxFileBytes()) {
             throw tooLarge("file is too large");
@@ -199,8 +213,7 @@ public class RunService {
      */
     public PushResponse pushMany(UUID id, List<MultipartFile> files, MultipartFile archive, String batch) {
         validateBatch(batch);
-        final RunEntity run = get(id);
-        ensureAcceptsFiles(run);
+        ensureAcceptsFiles(id, statusOf(id));
         loadCounters(id);
         final List<MultipartFile> parts = files == null ? List.of() : files.stream()
             .filter(Objects::nonNull).toList();
@@ -317,8 +330,9 @@ public class RunService {
      * Stage, counter update, then commit or discard. Closing the handle releases the read lock of the run.
      */
     private PushResponse stageAndCount(UUID id, String batch, List<NamedSource> entries) {
+        final PushResponse response;
         try {
-            return stageAndCountLocked(id, batch, entries);
+            response = stageAndCountLocked(id, batch, entries);
         } catch (ResponseStatusException e) {
             if (e.getStatusCode().value() == HttpStatus.CONFLICT.value()) {
                 // The run died while this push was running. An abort may have run before this push made a folder
@@ -326,6 +340,35 @@ public class RunService {
                 removeFilesOfDeadRun(id);
             }
             throw e;
+        }
+        // The read lock of the run is released here: a compaction can take the write lock.
+        recordBatch(id, batch);
+        if (store.segmentCount(id) > properties.getCompactAfterSegments()) {
+            completionService.triggerCompaction(id);
+        }
+        return response;
+    }
+
+    /**
+     * A push with a batch id makes the batch row, and a DONE batch goes back to OPEN (a new push means the batch
+     * is not done). A failure is logged: the files are stored already.
+     */
+    private void recordBatch(UUID id, String batch) {
+        if (batch == null) {
+            return;
+        }
+        final Instant now = clock.instant();
+        try {
+            try {
+                batches.insertIfAbsent(id, batch, now);
+            } catch (DataIntegrityViolationException e) {
+                log.debug("Run {}: batch '{}' was made by a parallel push", id, batch);
+            }
+            if (batches.reopenBatch(id, batch) > 0) {
+                repository.recountDoneBatches(id, now);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Run {}: the batch row of '{}' cannot be written: {}", id, batch, e.toString());
         }
     }
 
@@ -340,18 +383,15 @@ public class RunService {
     private PushResponse stageAndCountLocked(UUID id, String batch, List<NamedSource> entries) {
         // The status is read from the database, not from a cached entity: an abort that completed after the first
         // check must be seen here, under the read lock of the run.
-        final Runnable recheck = () -> ensureAcceptsStatus(statusOf(id));
-        final Staged staged;
-        try {
-            staged = store.stage(id, batch, entries, recheck);
-        } catch (RunLimitException e) {
-            log.warn("Run {}: {}", id, e.getMessage());
-            throw tooLarge(e.getMessage());
-        }
+        final Runnable recheck = () -> ensureAccepts(id, statusOf(id));
+        final Staged staged = store.stage(id, batch, entries, recheck);
         boolean committed = false;
         try {
-            final int updated = repository.addFiles(id, staged.newNames(), staged.newResults(), staged.bytes(),
-                properties.getMaxFiles(), properties.getMaxBytes(), Instant.now());
+            int updated = addFiles(id, staged);
+            if (updated == 0 && reopenFinished(id)) {
+                // A completion moved COMPLETING to COMPLETED after the check: re-open the run, try once more.
+                updated = addFiles(id, staged);
+            }
             if (updated == 0) {
                 throw refusal(id);
             }
@@ -364,6 +404,21 @@ public class RunService {
             }
             staged.close();
         }
+    }
+
+    private int addFiles(UUID id, Staged staged) {
+        return repository.addFiles(id, staged.newNames(), staged.newResults(), staged.bytes(),
+            properties.getMaxFiles(), properties.getMaxBytes(), clock.instant());
+    }
+
+    /** True when the run is COMPLETED or FAILED. It then goes to OPEN (or a parallel push did that). */
+    private boolean reopenFinished(UUID id) {
+        final RunStatus status = repository.findStatusById(id).orElse(null);
+        if (status != RunStatus.COMPLETED && status != RunStatus.FAILED) {
+            return false;
+        }
+        reopen(id);
+        return true;
     }
 
     /** The counter update was refused: find the reason. */
@@ -380,11 +435,12 @@ public class RunService {
     }
 
     /**
-     * The one place that decides which status takes files. W08 replaces the last branch with the re-open of a
-     * COMPLETED or FAILED run.
+     * The one place that decides which status takes files. Only a dead run (ABORTED or EXPIRED) is refused. A
+     * COMPLETED or FAILED run is not changed here: it goes back to OPEN only after the files are stored (see
+     * {@link #stageAndCountLocked}), so a refused push (too large, disk full, no file) leaves the run as it was.
      */
-    void ensureAcceptsFiles(RunEntity run) {
-        ensureAcceptsStatus(run.getStatus());
+    void ensureAcceptsFiles(UUID id, RunStatus status) {
+        ensureAccepts(id, status);
     }
 
     private RunStatus statusOf(UUID id) {
@@ -392,13 +448,24 @@ public class RunService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "run not found"));
     }
 
-    private void ensureAcceptsStatus(RunStatus status) {
+    private void ensureAccepts(UUID id, RunStatus status) {
         if (status.isDeadForPush()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "the run is " + status);
         }
-        if (!status.acceptsFiles()) {
-            // COMPLETED and FAILED runs do not exist before W08.
-            throw new UnsupportedOperationException("re-open is added by W08");
+    }
+
+    /**
+     * COMPLETED or FAILED to OPEN, after a push stored its files. No row changed is not an error: a parallel push
+     * did it. The files and the counters of the run stay; {@code files_deleted_at} is never cleared.
+     */
+    private void reopen(UUID id) {
+        if (repository.reopen(id, clock.instant()) == 1) {
+            log.info("Run {} re-opened by a file push", id);
+            return;
+        }
+        final RunStatus now = statusOf(id);
+        if (now.isDeadForPush()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "the run is " + now);
         }
     }
 
@@ -411,6 +478,58 @@ public class RunService {
             log.info("Run {}: counters rebuilt from the segments: {} files, {} results, {} bytes", id,
                 counts.files(), counts.results(), counts.bytes());
         });
+    }
+
+    ///// BATCH DONE AND COMPLETE /////
+
+    /**
+     * A batch is done. The batch row is made when it does not exist. When all expected batches are done and the run
+     * is OPEN, the completion starts. A COMPLETED or FAILED run is not changed. Done twice changes nothing more.
+     *
+     * @throws ResponseStatusException 400 for a bad batch id, 404, 409 for an ABORTED or EXPIRED run
+     */
+    public RunEntity batchDone(UUID id, String batchId) {
+        if (batchId == null || !BATCH.matcher(batchId).matches()) {
+            throw bad("batch must match [A-Za-z0-9_-]{1,64}");
+        }
+        final RunEntity run = get(id);
+        if (run.getStatus().isDeadForPush()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "the run is " + run.getStatus());
+        }
+        if (run.getStatus() == RunStatus.COMPLETED || run.getStatus() == RunStatus.FAILED) {
+            return run;
+        }
+        final Instant now = clock.instant();
+        try {
+            batches.insertIfAbsent(id, batchId, now);
+        } catch (DataIntegrityViolationException e) {
+            log.debug("Run {}: batch '{}' was made by a parallel call", id, batchId);
+        }
+        batches.markDone(id, batchId, now);
+        repository.recountDoneBatches(id, now);
+        final RunEntity after = get(id);
+        if (after.getStatus() == RunStatus.OPEN && after.getExpectedBatches() > 0
+            && after.getDoneBatches() >= after.getExpectedBatches()) {
+            log.info("Run {}: all {} batches are done, the completion starts", id, after.getExpectedBatches());
+            completionService.requestCompletion(id, false);
+            return get(id);
+        }
+        return after;
+    }
+
+    /**
+     * The client asks for the final report. OPEN and FAILED go to COMPLETING. COMPLETING and COMPLETED are not
+     * changed. The call never re-opens a run.
+     *
+     * @throws ResponseStatusException 404, 409 for an ABORTED or EXPIRED run, 503 when the server is busy
+     */
+    public RunEntity complete(UUID id) {
+        get(id);
+        final RunCompletionService.CompletionRequest request = completionService.requestCompletion(id, true);
+        if (request.status().isDeadForPush()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "the run is " + request.status());
+        }
+        return get(id);
     }
 
     ///// ABORT /////
@@ -426,7 +545,7 @@ public class RunService {
             return run;
         }
         final int changed = repository.casStatus(id, List.of(RunStatus.OPEN.name(), RunStatus.COMPLETING.name(),
-            RunStatus.FAILED.name()), RunStatus.ABORTED.name(), Instant.now());
+            RunStatus.FAILED.name()), RunStatus.ABORTED.name(), clock.instant());
         if (changed == 0) {
             final RunEntity again = get(id);
             if (again.getStatus() == RunStatus.ABORTED) {

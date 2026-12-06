@@ -62,7 +62,7 @@ import static ru.iopump.qa.allure.helper.Util.url;
 @Validated
 @RequestMapping(path = "/api/report")
 public class AllureReportController {
-    final static String CACHE = "reports";
+    public final static String CACHE = "reports";
     private static final String ZIP_MIME = "application/zip";
     private static final String ZIP_MIME_X = "application/x-zip-compressed";
 

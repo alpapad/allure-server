@@ -30,6 +30,7 @@ import ru.iopump.qa.allure.model.PushResponse;
 import ru.iopump.qa.allure.model.RunOpenRequest;
 import ru.iopump.qa.allure.model.RunResponse;
 import ru.iopump.qa.allure.properties.AllureProperties;
+import ru.iopump.qa.allure.service.RunCompletionService;
 import ru.iopump.qa.allure.service.RunOpenResult;
 import ru.iopump.qa.allure.service.RunService;
 
@@ -40,7 +41,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Run API: open or join a run, push result files into it, read it and abort it. Only an API token
+ * Run API: open or join a run, push result files into it, mark batches done, complete it, read it and abort it. Only an API token
  * (USER or ADMIN) is accepted, see {@code RunApiGuardFilter}. The controller has no business rule: it parses
  * the input, reads the request streams and builds the DTOs.
  */
@@ -54,6 +55,7 @@ public class RunController {
     private static final String BATCH_HEADER = "X-Allure-Batch";
 
     private final RunService runService;
+    private final RunCompletionService completionService;
     private final AllureProperties allureProperties;
 
     @Operation(summary = "Open a run, or join the run with the same path and externalId. 201 when new, 200 when joined")
@@ -109,6 +111,35 @@ public class RunController {
     @PostMapping("/{runId}/abort")
     public RunResponse abort(@PathVariable UUID runId) {
         return toResponse(runService.abort(runId), List.of());
+    }
+
+    @Operation(summary = "A batch is done. When all expected batches are done, the final report starts")
+    @PostMapping("/{runId}/batches/{batchId}/done")
+    public RunResponse batchDone(@PathVariable UUID runId, @PathVariable String batchId) {
+        return toResponse(runService.batchDone(runId, batchId), List.of());
+    }
+
+    @Operation(summary = "Ask for the final report. 202 while it is made, 200 when it is ready. "
+        + "With waitSeconds the call waits for the result (at most allure.run.max-wait-seconds)")
+    @PostMapping("/{runId}/complete")
+    public ResponseEntity<RunResponse> complete(@PathVariable UUID runId,
+                                                @RequestParam(value = "waitSeconds", defaultValue = "0") int waitSeconds) {
+        if (waitSeconds < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "waitSeconds must not be negative");
+        }
+        RunEntity run = runService.complete(runId);
+        if (waitSeconds > 0 && run.getStatus() == RunStatus.COMPLETING) {
+            final RunStatus last = completionService.awaitCompletion(runId, waitSeconds);
+            run = runService.get(runId);
+            if (last == RunStatus.FAILED) {
+                // The text is generic: the error of the run is in the status of the run, the details are in the log.
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "the final report failed");
+            }
+        }
+        final RunResponse body = toResponse(run, List.of());
+        return run.getStatus() == RunStatus.COMPLETING
+            ? ResponseEntity.accepted().body(body)
+            : ResponseEntity.ok(body);
     }
 
     private RunResponse toResponse(RunEntity run, List<String> warnings) {

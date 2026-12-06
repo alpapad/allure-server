@@ -41,6 +41,10 @@ spring:
       # Batch inserts. This helps the category and statistic rows. The inserts of test_history use an identity key,
       # and Hibernate cannot batch them.
       hibernate.jdbc.batch_size: 50
+      # Give the connection back after each transaction. The default of Spring (hold it until the session closes)
+      # keeps one connection for a whole request when open-in-view is on, so a call that waits (for example
+      # complete?waitSeconds=) would use up the pool.
+      hibernate.connection.handling_mode: DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION
   flyway:
     # A migration with an older timestamp that is merged later still runs.
     out-of-order: true
@@ -151,7 +155,16 @@ allure:
     max-open-runs: 20           # runs with the status OPEN or COMPLETING
     max-total-bytes: 0          # stored bytes of all open runs together; 0 = no limit
     min-free-bytes: 1073741824  # free disk space that must stay after a write (1 GiB)
-    max-segments: 20000         # pushes of one run; W08 removes this limit when it adds the compaction
+    idle-timeout-minutes: 60    # an OPEN run with no new file and no batch call for this time is completed (a batch call keeps a run alive; max-open-runs limits the open runs)
+    completing-retry-minutes: 30  # a run that is COMPLETING for this time is retried; longer than the longest generation
+    idle-sweep-interval-seconds: 60  # time between two checks for idle runs
+    compact-after-segments: 256 # a run with more segments (pushes) is compacted into one base segment
+    completion-threads: 2       # threads that make final reports and compact runs
+    max-wait-seconds: 120       # largest wait of POST /api/run/{id}/complete?waitSeconds=
+    keep-failed-days: 7         # a FAILED run keeps its files for this time, then it is EXPIRED
+    keep-files-after-complete-days: 7  # files of a COMPLETED run are deleted after this time
+    row-retention-days: 90      # a COMPLETED, ABORTED or EXPIRED run row is deleted after this time
+    retention-interval-minutes: 60  # time between two retention sweeps
 logging:
   level:
     root: INFO

@@ -1,5 +1,6 @@
 package ru.iopump.qa.allure.service;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import ru.iopump.qa.allure.model.PushResponse;
 import ru.iopump.qa.allure.model.RunOpenRequest;
 import ru.iopump.qa.allure.properties.AllureProperties;
 import ru.iopump.qa.allure.properties.RunProperties;
+import ru.iopump.qa.allure.repo.RunBatchRepository;
 import ru.iopump.qa.allure.repo.RunRepository;
 import tools.jackson.databind.ObjectMapper;
 
@@ -29,6 +31,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +64,11 @@ class RunServiceTest {
     @Autowired
     private RunRepository runs;
     @Autowired
+    private RunBatchRepository batches;
+    @Autowired
     private ObjectMapper mapper;
+    @Autowired
+    private EntityManager entityManager;
 
     private RunProperties properties;
     private ZipSegmentRunFileStore store;
@@ -77,8 +84,13 @@ class RunServiceTest {
         properties.setMaxOpenRuns(1000);
         store = new ZipSegmentRunFileStore(properties);
         store.init();
-        service = new RunService(runs, store, properties, new AllureProperties(null, null, null, null, null, null, null),
-            mapper);
+        service = newService(store, new AllureProperties(null, null, null, null, null, null, null));
+    }
+
+    private RunService newService(RunFileStore fileStore, AllureProperties allureProperties) {
+        return new RunService(runs, batches, fileStore, properties, allureProperties, mapper, Clock.systemUTC(),
+            org.mockito.Mockito.mock(RunCompletionService.class),
+            entityManager);
     }
 
     private RunOpenRequest request(String externalId) {
@@ -281,16 +293,6 @@ class RunServiceTest {
     }
 
     @Test
-    @DisplayName("should refuse with 413 over max-segments")
-    void maxSegments() {
-        properties.setMaxSegments(1);
-        final RunEntity run = open();
-        push(run.getId(), "a.txt", "x");
-
-        assertThat(statusOf(() -> push(run.getId(), "b.txt", "x"))).isEqualTo(413);
-    }
-
-    @Test
     @DisplayName("should refuse with 507 when the free space is below min-free-bytes, and when the total limit is reached")
     void diskFull() {
         final RunEntity run = open();
@@ -333,8 +335,7 @@ class RunServiceTest {
             }
         };
         racing.init();
-        holder[0] = new RunService(runs, racing, properties,
-            new AllureProperties(null, null, null, null, null, null, null), mapper);
+        holder[0] = newService(racing, new AllureProperties(null, null, null, null, null, null, null));
 
         final int code = statusOf(() -> holder[0].pushOne(run.getId(), "a.txt", 1,
             new ByteArrayInputStream(new byte[]{1}), null));
@@ -442,7 +443,7 @@ class RunServiceTest {
     void zipBomb() throws IOException {
         final AllureProperties small = new AllureProperties(null, new AllureProperties.Upload(1000L, 3L), null, null,
             null, null, null);
-        final RunService limited = new RunService(runs, store, properties, small, mapper);
+        final RunService limited = newService(store, small);
         final RunEntity run = open();
         final Map<String, String> many = new LinkedHashMap<>();
         for (int i = 0; i < 5; i++) {
@@ -458,6 +459,35 @@ class RunServiceTest {
     }
 
     @Test
+    @DisplayName("should keep a COMPLETED run COMPLETED and a FAILED run unchanged when a push is refused with 413")
+    void refusedPushDoesNotReopen() {
+        final RunEntity completed = open();
+        push(completed.getId(), "a-result.json", "{}");
+        runs.casStatus(completed.getId(), List.of("OPEN"), "COMPLETED", java.time.Instant.now());
+        final RunEntity failed = open();
+        push(failed.getId(), "b-result.json", "{}");
+        runs.casStatus(failed.getId(), List.of("OPEN"), "FAILED", java.time.Instant.now());
+        final java.time.Instant failedUpdated = service.get(failed.getId()).getUpdatedAt();
+        properties.setMaxFileBytes(5);
+        final byte[] big = "0123456789".getBytes(StandardCharsets.UTF_8);
+
+        assertThat(statusOf(() -> service.pushOne(completed.getId(), "c.txt", big.length,
+            new ByteArrayInputStream(big), null))).isEqualTo(413);
+        assertThat(statusOf(() -> service.pushOne(failed.getId(), "c.txt", big.length,
+            new ByteArrayInputStream(big), null))).isEqualTo(413);
+        assertThat(statusOf(() -> service.pushMany(failed.getId(), List.of(), null, null))).isEqualTo(400);
+
+        assertThat(service.get(completed.getId()).getStatus()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(service.get(completed.getId()).getReopenedAt()).isNull();
+        assertThat(service.get(failed.getId()).getStatus()).isEqualTo(RunStatus.FAILED);
+        assertThat(service.get(failed.getId()).getUpdatedAt()).isEqualTo(failedUpdated);
+
+        properties.setMaxFileBytes(1000);
+        push(completed.getId(), "d.txt", "ok");
+        assertThat(service.get(completed.getId()).getStatus()).as("a stored push re-opens").isEqualTo(RunStatus.OPEN);
+    }
+
+    @Test
     @DisplayName("should rebuild the counters from the segments the first time a run is used after a restart")
     void countersRebuiltAfterRestart() {
         final RunEntity run = open();
@@ -467,8 +497,8 @@ class RunServiceTest {
         runs.setCounters(run.getId(), 0, 0, 0);
 
         final ZipSegmentRunFileStore restarted = new ZipSegmentRunFileStore(properties);
-        final RunService afterRestart = new RunService(runs, restarted, properties,
-            new AllureProperties(null, null, null, null, null, null, null), mapper);
+        final RunService afterRestart = newService(restarted,
+            new AllureProperties(null, null, null, null, null, null, null));
         afterRestart.pushOne(run.getId(), "c.txt", 1, new ByteArrayInputStream(new byte[]{1}), null);
 
         final RunEntity stored = service.get(run.getId());

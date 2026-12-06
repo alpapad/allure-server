@@ -147,6 +147,17 @@ class ZipSegmentRunFileStoreTest {
     }
 
     @Test
+    @DisplayName("should delete the files with deleteRunIf only when the condition is true under the lock")
+    void deleteRunIf() throws IOException {
+        push("a", source("a.txt", "one"));
+
+        assertThat(store.deleteRunIf(run, () -> false)).isFalse();
+        assertThat(root.resolve("runs").resolve(run.toString())).exists();
+        assertThat(store.deleteRunIf(run, () -> true)).isTrue();
+        assertThat(root.resolve("runs").resolve(run.toString())).doesNotExist();
+    }
+
+    @Test
     @DisplayName("should rebuild the same manifest from the segments after a restart, with exact counts")
     void reload() throws IOException {
         push("a", source("a.txt", "one"), source("x-result.json", "{}"));
@@ -200,21 +211,6 @@ class ZipSegmentRunFileStoreTest {
         assertThat(store.segmentCount(run)).isZero();
         try (Stream<Path> files = Files.list(root.resolve("runs").resolve(run.toString()).resolve("segments"))) {
             assertThat(files.toList()).isEmpty();
-        }
-    }
-
-    @Test
-    @DisplayName("should refuse a push over max-segments with a limit error and leave no segment")
-    void maxSegments() throws IOException {
-        properties.setMaxSegments(2);
-        push("a", source("a.txt", "1"));
-        push("b", source("b.txt", "2"));
-
-        assertThatThrownBy(() -> store.stage(run, "c", List.of(source("c.txt", "3")), ACCEPT))
-            .isInstanceOf(RunLimitException.class);
-        assertThat(store.segmentCount(run)).isEqualTo(2);
-        try (Stream<Path> files = Files.list(root.resolve("runs").resolve(run.toString()).resolve("segments"))) {
-            assertThat(files.count()).isEqualTo(2);
         }
     }
 
@@ -280,5 +276,152 @@ class ZipSegmentRunFileStoreTest {
             assertThat(zip.getEntry("a.json").getCrc()).isEqualTo(stored.crc());
         }
         assertThat(stored.size()).isEqualTo(7);
+    }
+
+    private Path segments() {
+        return root.resolve("runs").resolve(run.toString()).resolve("segments");
+    }
+
+    private List<String> segmentNames() throws IOException {
+        try (Stream<Path> files = Files.list(segments())) {
+            return files.map(p -> p.getFileName().toString()).sorted().toList();
+        }
+    }
+
+    @Test
+    @DisplayName("should compact the segments into one base segment, keep the newest content, and keep the seq of the next push")
+    void compact() throws IOException {
+        push("a", source("a.txt", "one"), source("b.txt", "b"));
+        push("b", source("a.txt", "two"));
+        push("c", source("c.txt", "c"));
+
+        store.compact(run);
+
+        assertThat(segmentNames()).containsExactly("base-000003.zip");
+        assertThat(store.segmentCount(run)).isEqualTo(1);
+        assertThat(store.names(run)).containsExactlyInAnyOrder("a.txt", "b.txt", "c.txt");
+        assertThat(read(run, "a.txt")).isEqualTo("two");
+        push("d", source("a.txt", "three"));
+        assertThat(segmentNames()).containsExactly("000004-d.zip", "base-000003.zip");
+        assertThat(read(run, "a.txt")).isEqualTo("three");
+        final ZipSegmentRunFileStore other = new ZipSegmentRunFileStore(properties);
+        assertThat(other.ensureLoaded(run).orElseThrow().files()).isEqualTo(3);
+        assertThat(other.names(run)).containsExactlyInAnyOrder("a.txt", "b.txt", "c.txt");
+        assertThat(otherRead(other, "a.txt")).isEqualTo("three");
+        assertThat(otherRead(other, "b.txt")).isEqualTo("b");
+    }
+
+    private String otherRead(ZipSegmentRunFileStore other, String name) throws IOException {
+        try (var in = other.find(run, name).orElseThrow().open()) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    @DisplayName("should do nothing when the run has one segment or no folder")
+    void compactNoop() throws IOException {
+        store.compact(run);
+        push("a", source("a.txt", "one"));
+        store.compact(run);
+
+        assertThat(segmentNames()).containsExactly("000001-a.zip");
+    }
+
+    @Test
+    @DisplayName("should load a run after a crash between the rename of the base and the deletes, and delete the old segments")
+    void crashAfterBaseRename() throws IOException {
+        push("a", source("a.txt", "one"));
+        push("b", source("a.txt", "two"), source("b.txt", "b"));
+        final Path copy = Files.createDirectories(root.resolve("saved"));
+        try (Stream<Path> files = Files.list(segments())) {
+            for (Path file : files.toList()) {
+                Files.copy(file, copy.resolve(file.getFileName()));
+            }
+        }
+        store.compact(run);
+        // the crash: the base exists and the old segments are still there
+        for (Path file : Files.list(copy).toList()) {
+            Files.copy(file, segments().resolve(file.getFileName()));
+        }
+
+        final ZipSegmentRunFileStore other = new ZipSegmentRunFileStore(properties);
+        final RunCounts counts = other.ensureLoaded(run).orElseThrow();
+
+        assertThat(counts.files()).isEqualTo(2);
+        assertThat(counts.segments()).isEqualTo(1);
+        assertThat(segmentNames()).containsExactly("base-000002.zip");
+        assertThat(otherRead(other, "a.txt")).isEqualTo("two");
+    }
+
+    @Test
+    @DisplayName("should keep every file when 300 pushes run in parallel with compactions, with no deadlock")
+    void parallelPushesAndCompaction() throws Exception {
+        final int total = 300;
+        final java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        final java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+        final Thread compactor = new Thread(() -> {
+            while (!stop.get()) {
+                store.compact(run);
+            }
+        });
+        compactor.start();
+        try {
+            final List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+            for (int i = 0; i < total; i++) {
+                final NamedSource src = source("f" + i + ".txt", "v" + i);
+                futures.add(pool.submit(() -> push("p", src)));
+            }
+            for (java.util.concurrent.Future<?> future : futures) {
+                future.get(120, java.util.concurrent.TimeUnit.SECONDS);
+            }
+        } finally {
+            stop.set(true);
+            compactor.join(60_000);
+            pool.shutdownNow();
+        }
+        assertThat(compactor.isAlive()).isFalse();
+
+        store.compact(run);
+
+        assertThat(store.names(run)).hasSize(total);
+        assertThat(store.segmentCount(run)).isEqualTo(1);
+        assertThat(segmentNames()).hasSize(1);
+        assertThat(read(run, "f299.txt")).isEqualTo("v299");
+        final ZipSegmentRunFileStore other = new ZipSegmentRunFileStore(properties);
+        assertThat(other.ensureLoaded(run).orElseThrow().files()).isEqualTo(total);
+    }
+
+    @Test
+    @DisplayName("should extract the newest entry of each name, give the commit count, and extract again after an unload")
+    void materialize() throws IOException {
+        push("a", source("a.txt", "one"), source("r-result.json", "{}"));
+        push("b", source("a.txt", "two"));
+        final Path target = Files.createDirectories(root.resolve("snap"));
+
+        final RunFileStore.Materialized snapshot = store.materialize(run, target);
+
+        assertThat(snapshot.files()).isEqualTo(2);
+        assertThat(snapshot.commitCount()).isEqualTo(2);
+        assertThat(Files.readString(target.resolve("a.txt"))).isEqualTo("two");
+        assertThat(Files.readString(target.resolve("r-result.json"))).isEqualTo("{}");
+        assertThat(store.commitCount(run)).isEqualTo(2);
+        push("c", source("c.txt", "c"));
+        assertThat(store.commitCount(run)).isEqualTo(3);
+
+        store.unload(run);
+
+        assertThat(store.commitCount(run)).isZero();
+        final Path again = Files.createDirectories(root.resolve("snap2"));
+        assertThat(store.materialize(run, again).files()).isEqualTo(3);
+        assertThat(Files.readString(again.resolve("a.txt"))).isEqualTo("two");
+    }
+
+    @Test
+    @DisplayName("should list the run folders by their UUID names")
+    void runIds() throws IOException {
+        push("a", source("a.txt", "one"));
+        Files.createDirectories(root.resolve("runs").resolve("not-a-uuid"));
+
+        assertThat(store.runIds()).containsExactly(run);
     }
 }

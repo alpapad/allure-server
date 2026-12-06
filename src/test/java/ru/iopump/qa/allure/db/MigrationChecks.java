@@ -20,10 +20,11 @@ final class MigrationChecks {
     private static final String[] FILES = {
         "/db/migration/V20261206_1610__baseline.sql",
         "/db/migration/V20261206_1740__history.sql",
-        "/db/migration/V20261206_1852__run.sql"
+        "/db/migration/V20261206_1852__run.sql",
+        "/db/migration/V20261206_1921__run_batch.sql"
     };
     private static final String[] TABLES = {"report_entity", "app_user", "app_api_token", "app_system_settings",
-        "report_build", "report_build_category", "test_history", "test_history_stat", "app_run"};
+        "report_build", "report_build_category", "test_history", "test_history_stat", "app_run", "app_run_batch"};
 
     private MigrationChecks() {
     }
@@ -82,13 +83,25 @@ final class MigrationChecks {
                 assertThat(rs.getBoolean(3)).isFalse();
             }
             statement.execute("DELETE FROM app_run WHERE path = 'rerun/path'");
+            // The batch table works after a second run: the key (run_id, batch_id) rejects a duplicate and the
+            // counters default to 0.
+            final String batch = "INSERT INTO app_run_batch (run_id, batch_id, status, created_at) VALUES ("
+                + "CAST('00000000-0000-0000-0000-0000000000%s' AS uuid), 'b1', 'OPEN', CURRENT_TIMESTAMP)";
+            statement.execute(String.format(batch, "31"));
+            assertThatThrownBy(() -> statement.execute(String.format(batch, "31"))).isInstanceOf(SQLException.class);
+            try (ResultSet rs = statement.executeQuery("SELECT file_count, byte_count FROM app_run_batch")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getLong(1)).isZero();
+                assertThat(rs.getLong(2)).isZero();
+            }
+            statement.execute("DELETE FROM app_run_batch");
             // The unique constraint of the user name is back and still rejects a duplicate.
             assertThatThrownBy(() -> statement.execute(
                 "INSERT INTO app_user (id, username, display_name, role, created_at) VALUES ("
                     + "CAST('00000000-0000-0000-0000-000000000003' AS uuid), 'rerun-user', 'Other', 'ADMIN', CURRENT_TIMESTAMP)"))
                 .isInstanceOf(SQLException.class);
         }
-        assertThat(Arrays.asList(TABLES)).hasSize(9);
+        assertThat(Arrays.asList(TABLES)).hasSize(10);
     }
 
     private static void assertRowExists(Statement statement, String table, String id) throws SQLException {

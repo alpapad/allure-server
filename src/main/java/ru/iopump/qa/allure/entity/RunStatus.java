@@ -1,7 +1,7 @@
 package ru.iopump.qa.allure.entity;
 
 /**
- * Status of a run. W07 creates only OPEN and ABORTED. The other values are used by W08.
+ * Status of a run. A file push re-opens a COMPLETED or FAILED run (W08).
  */
 public enum RunStatus {
     OPEN,
@@ -11,7 +11,7 @@ public enum RunStatus {
     ABORTED,
     EXPIRED;
 
-    /** True when the run takes result files now. W08 changes this for the re-open of a COMPLETED run. */
+    /** True when the run takes result files without a re-open. A push to a COMPLETED or FAILED run re-opens it. */
     public boolean acceptsFiles() {
         return this == OPEN || this == COMPLETING;
     }

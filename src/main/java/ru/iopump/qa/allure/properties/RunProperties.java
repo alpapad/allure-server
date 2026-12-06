@@ -33,6 +33,31 @@ public class RunProperties {
     private long maxTotalBytes = 0;
     /** Free disk space that must stay after a write, in bytes. */
     private long minFreeBytes = 1024L * 1024 * 1024;
-    /** Largest number of segments (pushes) of one run. W08 removes this limit when it adds the compaction. */
-    private int maxSegments = 20_000;
+    /**
+     * A run with no new file and no batch call for this time is completed, in minutes. The reference is the time of
+     * the last change of the run ({@code updated_at}), so a batch call keeps a run alive. The number of open runs is
+     * limited by {@link #maxOpenRuns}.
+     */
+    private int idleTimeoutMinutes = 60;
+    /**
+     * A COMPLETING run is retried when it has been COMPLETING for this time, in minutes. It must be longer than the
+     * longest generation.
+     */
+    private int completingRetryMinutes = 30;
+    /** Time between two idle sweeps, in seconds. */
+    private int idleSweepIntervalSeconds = 60;
+    /** A run is compacted when it has more segments than this number. */
+    private int compactAfterSegments = 256;
+    /** Number of threads that make the final reports and compact runs. */
+    private int completionThreads = 2;
+    /** Largest wait of {@code complete?waitSeconds=}, in seconds. */
+    private int maxWaitSeconds = 120;
+    /** A FAILED run keeps its files for this time, in days. Then it is EXPIRED and its files are deleted. */
+    private int keepFailedDays = 7;
+    /** The files of a COMPLETED run are kept for this time after the completion, in days. */
+    private int keepFilesAfterCompleteDays = 7;
+    /** The row of a COMPLETED, ABORTED or EXPIRED run is deleted after this time without change, in days. */
+    private int rowRetentionDays = 90;
+    /** Time between two retention sweeps, in minutes. */
+    private int retentionIntervalMinutes = 60;
 }

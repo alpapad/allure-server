@@ -28,6 +28,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -48,14 +49,17 @@ import java.util.zip.ZipFile;
  * same new name can both count it as new. So a counter can be too high by the number of such races. The counters
  * are limits, not accounts. {@link #ensureLoaded} counts them exactly from the segments after a restart.
  * <p>
- * There is no compaction: the segments of a run only grow. {@code allure.run.max-segments} bounds them.
- * W08 adds the compaction. A single server instance is assumed: the locks and the manifests are in memory.
+ * {@link #compact} writes the newest entry of each name into one {@code base-<seq>.zip} and deletes the older
+ * segments. The loader accepts base segments, and it deletes the segments that a base already holds (a crash
+ * between the rename of the base and the deletes leaves them). A single server instance is assumed: the locks and
+ * the manifests are in memory.
  */
 @Slf4j
 @Service
 public class ZipSegmentRunFileStore implements RunFileStore {
 
     private static final Pattern SEGMENT_NAME = Pattern.compile("(\\d+)-.*\\.zip");
+    private static final Pattern BASE_NAME = Pattern.compile("base-(\\d+)\\.zip");
     private static final String SEGMENTS = "segments";
 
     private final RunProperties properties;
@@ -75,6 +79,7 @@ public class ZipSegmentRunFileStore implements RunFileStore {
         private final Map<String, Entry> entries = new HashMap<>();
         private final AtomicInteger seq = new AtomicInteger();
         private final AtomicInteger segments = new AtomicInteger();
+        private final AtomicLong commits = new AtomicLong();
     }
 
     private final class StagedSegment implements Staged {
@@ -155,9 +160,7 @@ public class ZipSegmentRunFileStore implements RunFileStore {
             }
             final Manifest manifest = loadManifest(runId);
             final RunCounts counted = counts(manifest, runId);
-            if (counted.segments() > 0) {
-                onLoaded.accept(counted);
-            }
+            onLoaded.accept(counted);
             // The manifest becomes visible only after the counters are set.
             manifests.put(runId, manifest);
         } finally {
@@ -178,10 +181,7 @@ public class ZipSegmentRunFileStore implements RunFileStore {
         try {
             recheck.run();
             final Manifest manifest = manifest(runId);
-            if (manifest.segments.incrementAndGet() > properties.getMaxSegments()) {
-                manifest.segments.decrementAndGet();
-                throw new RunLimitException("too many pushes for this run; send more files in each call");
-            }
+            manifest.segments.incrementAndGet();
             final int seq = manifest.seq.incrementAndGet();
             final Path segment = segmentDir(runId).resolve(String.format("%06d-%s.zip", seq,
                 batch == null ? "-" : batch));
@@ -238,6 +238,7 @@ public class ZipSegmentRunFileStore implements RunFileStore {
                     manifest.entries.put(entry.getKey(), entry.getValue());
                 }
             }
+            manifest.commits.incrementAndGet();
         }
     }
 
@@ -285,6 +286,192 @@ public class ZipSegmentRunFileStore implements RunFileStore {
             lock.writeLock().unlock();
             locks.remove(runId, lock);
         }
+    }
+
+    @Override
+    public boolean deleteRunIf(UUID runId, java.util.function.BooleanSupplier condition) {
+        final ReentrantReadWriteLock lock = lockOf(runId);
+        lock.writeLock().lock();
+        try {
+            if (!condition.getAsBoolean()) {
+                return false;
+            }
+            manifests.remove(runId);
+            deleteTree(properties.getDir().resolve(runId.toString()));
+            return true;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public void compact(UUID runId) {
+        final ReentrantReadWriteLock lock = lockOf(runId);
+        lock.writeLock().lock();
+        try {
+            final Path dir = segmentDir(runId);
+            if (!Files.isDirectory(dir)) {
+                return;
+            }
+            final List<Path> files = listSegments(dir);
+            if (files == null || files.size() <= 1) {
+                return;
+            }
+            final Manifest manifest = manifest(runId);
+            final int maxSeq = files.stream().mapToInt(ZipSegmentRunFileStore::seqOf).max().orElse(0);
+            final Path base = dir.resolve(String.format("base-%06d.zip", maxSeq));
+            final Map<String, Entry> snapshot;
+            synchronized (manifest) {
+                snapshot = new HashMap<>(manifest.entries);
+            }
+            writeBase(base, snapshot);
+            final Map<String, Entry> fresh = readSegment(base, maxSeq);
+            synchronized (manifest) {
+                manifest.entries.clear();
+                manifest.entries.putAll(fresh);
+            }
+            manifest.segments.set(1);
+            for (Path file : files) {
+                if (!file.equals(base)) {
+                    deleteLogged(file);
+                }
+            }
+            log.info("Run {} compacted: {} segments to '{}'", runId, files.size(), base.toAbsolutePath());
+        } catch (IOException | RuntimeException e) {
+            log.warn("Compaction of run {} failed, the segments stay: {}", runId, e.toString());
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    /** Writes the newest entries into the base segment. One zip file is open at a time. */
+    private void writeBase(Path base, Map<String, Entry> snapshot) throws IOException {
+        final Map<Path, List<String>> bySegment = new LinkedHashMap<>();
+        for (Map.Entry<String, Entry> entry : snapshot.entrySet()) {
+            bySegment.computeIfAbsent(entry.getValue().segment(), k -> new ArrayList<>()).add(entry.getKey());
+        }
+        Files.createDirectories(properties.getTmpDir());
+        final ZipReportOutput output = new ZipReportOutput(base, DuplicatePolicy.THROW);
+        try {
+            for (Map.Entry<Path, List<String>> group : bySegment.entrySet()) {
+                try (ZipFile zip = new ZipFile(group.getKey().toFile())) {
+                    for (String name : group.getValue()) {
+                        final Path temp = Files.createTempFile(properties.getTmpDir(), "compact-", ".tmp");
+                        try (InputStream in = zip.getInputStream(requireEntry(zip, name, group.getKey()))) {
+                            Files.copy(in, temp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                            output.put(name, temp);
+                        } finally {
+                            deleteQuietly(temp);
+                        }
+                    }
+                }
+            }
+            output.commit();
+        } catch (IOException | RuntimeException e) {
+            output.abort();
+            throw e;
+        }
+    }
+
+    private static ZipEntry requireEntry(ZipFile zip, String name, Path segment) throws IOException {
+        final ZipEntry entry = zip.getEntry(name);
+        if (entry == null) {
+            throw new IOException("Entry '" + name + "' is not in " + segment.getFileName());
+        }
+        return entry;
+    }
+
+    @Override
+    public Materialized materialize(UUID runId, Path targetDir) {
+        // The load takes the write lock. A read lock cannot be upgraded, so the load runs first.
+        ensureLoaded(runId, counts -> {
+        });
+        final ReentrantReadWriteLock.ReadLock lock = lockOf(runId).readLock();
+        lock.lock();
+        try {
+            final Manifest manifest = manifest(runId);
+            final Map<String, Entry> snapshot;
+            final long commits;
+            synchronized (manifest) {
+                snapshot = new HashMap<>(manifest.entries);
+                commits = manifest.commits.get();
+            }
+            final Path root = targetDir.toAbsolutePath().normalize();
+            final Map<Path, List<String>> bySegment = new LinkedHashMap<>();
+            for (Map.Entry<String, Entry> entry : snapshot.entrySet()) {
+                bySegment.computeIfAbsent(entry.getValue().segment(), k -> new ArrayList<>()).add(entry.getKey());
+            }
+            int files = 0;
+            long bytes = 0;
+            for (Map.Entry<Path, List<String>> group : bySegment.entrySet()) {
+                try (ZipFile zip = new ZipFile(group.getKey().toFile())) {
+                    for (String name : group.getValue()) {
+                        final Path target = root.resolve(name).normalize();
+                        if (!target.startsWith(root) || target.equals(root)) {
+                            throw new IOException("Entry name leaves the target folder: " + name);
+                        }
+                        Files.createDirectories(target.getParent());
+                        try (InputStream in = zip.getInputStream(requireEntry(zip, name, group.getKey()))) {
+                            bytes += Files.copy(in, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        }
+                        files++;
+                    }
+                }
+            }
+            return new Materialized(commits, files, bytes);
+        } catch (IOException e) {
+            if (RunStorageFullException.isNoSpace(e)) {
+                throw new RunStorageFullException("No space left while the run " + runId + " was extracted", e);
+            }
+            throw new UncheckedIOException(e);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public long commitCount(UUID runId) {
+        final ReentrantReadWriteLock lock = lockOf(runId);
+        // The write lock waits for the pushes that run now; it is released at once.
+        lock.writeLock().lock();
+        try {
+            final Manifest manifest = manifests.get(runId);
+            return manifest == null ? 0 : manifest.commits.get();
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public void unload(UUID runId) {
+        final ReentrantReadWriteLock lock = lockOf(runId);
+        lock.writeLock().lock();
+        try {
+            manifests.remove(runId);
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public Set<UUID> runIds() {
+        final Path dir = properties.getDir();
+        final Set<UUID> ids = new java.util.HashSet<>();
+        if (!Files.isDirectory(dir)) {
+            return ids;
+        }
+        try (Stream<Path> list = Files.list(dir)) {
+            list.filter(Files::isDirectory).forEach(p -> {
+                try {
+                    ids.add(UUID.fromString(p.getFileName().toString()));
+                } catch (IllegalArgumentException e) {
+                    // not a run folder
+                }
+            });
+        } catch (IOException e) {
+            log.warn("Cannot list the runs folder '{}': {}", dir.toAbsolutePath(), e.toString());
+        }
+        return ids;
     }
 
     @Override
@@ -394,12 +581,19 @@ public class ZipSegmentRunFileStore implements RunFileStore {
         if (!Files.isDirectory(dir)) {
             return manifest;
         }
-        final List<Path> segments = new ArrayList<>();
-        try (Stream<Path> list = Files.list(dir)) {
-            list.filter(p -> SEGMENT_NAME.matcher(p.getFileName().toString()).matches()).forEach(segments::add);
-        } catch (IOException e) {
-            log.warn("Cannot list the segments '{}': {}", dir.toAbsolutePath(), e.toString());
+        final List<Path> segments = listSegments(dir);
+        if (segments == null) {
             return manifest;
+        }
+        // A base segment holds all segments with a seq at or below its own seq. A crash between the rename of the
+        // base and the deletes leaves such segments (and older bases): delete them now.
+        final int highestBase = segments.stream().filter(p -> isBase(p)).mapToInt(p -> seqOf(p)).max().orElse(-1);
+        for (Path segment : List.copyOf(segments)) {
+            final int seq = seqOf(segment);
+            if (seq < highestBase || (seq == highestBase && !isBase(segment))) {
+                deleteLogged(segment);
+                segments.remove(segment);
+            }
         }
         segments.sort((a, b) -> Integer.compare(seqOf(a), seqOf(b)));
         for (Path segment : segments) {
@@ -425,7 +619,7 @@ public class ZipSegmentRunFileStore implements RunFileStore {
         final Path dir = segmentDir(runId);
         if (Files.isDirectory(dir)) {
             try (Stream<Path> list = Files.list(dir)) {
-                for (Path p : list.filter(x -> SEGMENT_NAME.matcher(x.getFileName().toString()).matches()).toList()) {
+                for (Path p : list.filter(ZipSegmentRunFileStore::isSegment).toList()) {
                     bytes += Files.size(p);
                 }
             } catch (IOException e) {
@@ -438,8 +632,33 @@ public class ZipSegmentRunFileStore implements RunFileStore {
         }
     }
 
+    private static boolean isBase(Path file) {
+        return BASE_NAME.matcher(file.getFileName().toString()).matches();
+    }
+
+    private static boolean isSegment(Path file) {
+        final String name = file.getFileName().toString();
+        return SEGMENT_NAME.matcher(name).matches() || BASE_NAME.matcher(name).matches();
+    }
+
+    /** The segment files of the folder (a mutable list), or null when the folder cannot be listed. */
+    private static List<Path> listSegments(Path dir) {
+        final List<Path> segments = new ArrayList<>();
+        try (Stream<Path> list = Files.list(dir)) {
+            list.filter(ZipSegmentRunFileStore::isSegment).forEach(segments::add);
+        } catch (IOException e) {
+            log.warn("Cannot list the segments '{}': {}", dir.toAbsolutePath(), e.toString());
+            return null;
+        }
+        return segments;
+    }
+
     private static int seqOf(Path segment) {
-        final Matcher matcher = SEGMENT_NAME.matcher(segment.getFileName().toString());
+        final String name = segment.getFileName().toString();
+        Matcher matcher = BASE_NAME.matcher(name);
+        if (!matcher.matches()) {
+            matcher = SEGMENT_NAME.matcher(name);
+        }
         if (!matcher.matches()) {
             return 0;
         }
