@@ -16,7 +16,6 @@ import ru.iopump.qa.allure.properties.AllureProperties;
 import ru.iopump.qa.allure.properties.CleanUpProperties;
 import ru.iopump.qa.allure.repo.JpaReportRepository;
 
-import java.io.File;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -27,7 +26,6 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import static java.lang.String.format;
-import static org.apache.commons.io.FileUtils.deleteQuietly;
 
 @Configuration
 @Lazy(false)
@@ -134,12 +132,10 @@ public class CleanUpServiceConfiguration implements SchedulingConfigurer {
     private Pair<ReportEntity, Boolean> delete(ReportEntity report) {
         // Удаление из БД
         if (cleanUpProperties.isNotDryRun()) repository.delete(report);
-        // Сформировать путь
-        final File reportPath = allureProperties.reports().dirPath().resolve(report.getUuid().toString()).toFile();
-        // Удалить и сохранить результат
+        // Удалить файлы отчета (zip, и папка для загруженного отчета) и сохранить результат
         final boolean isDeleted;
         if (cleanUpProperties.isNotDryRun())
-            isDeleted = deleteQuietly(reportPath);
+            isDeleted = ReportFiles.deleteQuietly(allureProperties.reports().dirPath(), report.getUuid());
         else
             isDeleted = true;
 

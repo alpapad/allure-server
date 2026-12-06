@@ -20,9 +20,10 @@ import java.util.regex.Matcher;
  * link) to a single generated Allure report directory.
  *
  * <p>This is the single source of truth for branding logic. It is injected directly into
- * {@link ru.iopump.qa.allure.helper.plugin.BrandingPlugin} (per-generation hook) and
- * {@link BrandingSweepConfiguration} (retroactive startup sweep), so neither collaborator has to
- * reach for the concrete plugin type or the reflective external-plugin discovery mechanism.
+ * {@link BrandingSweepConfiguration} (retroactive startup sweep) and the upload of a report, so
+ * neither collaborator has to reach for the reflective external-plugin discovery mechanism.
+ * A generated report gets its branding from the report plugin {@code zz-brew-brand-plugin}, not from
+ * this service.
  *
  * <p>Idempotent: re-running on an already-branded report is a no-op (marker file check).
  */

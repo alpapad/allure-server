@@ -6,8 +6,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.core.NativeDetector;
 import ru.iopump.qa.allure.helper.plugin.AllureServerPlugin;
-import ru.iopump.qa.allure.helper.plugin.BrandingPlugin;
-import ru.iopump.qa.allure.helper.plugin.CustomReportMetaPlugin;
 import ru.iopump.qa.allure.helper.plugin.YouTrackPlugin;
 import ru.iopump.qa.util.ReflectionUtil;
 
@@ -39,7 +37,7 @@ public class SpringConfiguration {
     }
 
     static List<AllureServerPlugin> builtInPlugins() {
-        return List.of(new BrandingPlugin(), new CustomReportMetaPlugin(), new YouTrackPlugin());
+        return List.of(new YouTrackPlugin());
     }
 
     private static List<AllureServerPlugin> externalPlugins(Collection<AllureServerPlugin> builtIn) {

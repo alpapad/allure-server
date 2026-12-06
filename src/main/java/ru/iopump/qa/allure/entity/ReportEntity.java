@@ -63,9 +63,20 @@ public class ReportEntity {
     @Column(nullable = false, columnDefinition = "varchar(255) not null default ''")
     private String buildUrl = "";
 
+    /**
+     * Size in KB of a report on disk. A generated report is a zip file (W04), an uploaded report is still a
+     * folder (until W05).
+     */
     public static long sizeKB(@Nullable Path path) {
         if (path == null || Files.notExists(path)) {
             return 0L;
+        }
+        if (Files.isRegularFile(path)) {
+            try {
+                return Files.size(path) / 1024;
+            } catch (java.io.IOException e) {
+                return 0L;
+            }
         }
         return FileUtils.sizeOfDirectory(path.toFile()) / 1024;
     }

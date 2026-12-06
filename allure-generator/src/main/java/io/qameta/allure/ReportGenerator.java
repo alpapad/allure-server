@@ -13,13 +13,16 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
+// Modified by allure-server
 package io.qameta.allure;
 
 import io.qameta.allure.core.Configuration;
-import io.qameta.allure.core.FileSystemReportStorage;
 import io.qameta.allure.core.InMemoryReportStorage;
 import io.qameta.allure.core.LaunchResults;
 import io.qameta.allure.core.ReportWebGenerator;
+import io.qameta.allure.output.DirectoryReportOutput;
+import io.qameta.allure.output.OutputReportStorage;
+import io.qameta.allure.output.ReportOutput;
 import io.qameta.allure.util.DeleteVisitor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -100,31 +103,41 @@ public class ReportGenerator {
     }
 
     public void generate(final Path outputDirectory, final List<Path> resultsDirectories) {
-        generate(
-                new FileSystemReportStorage(outputDirectory),
-                outputDirectory,
-                resultsDirectories
-        );
+        try (DirectoryReportOutput output = new DirectoryReportOutput(outputDirectory)) {
+            generate(output, resultsDirectories);
+            output.commit();
+        }
     }
 
     public void generate(final Path outputDirectory, final Path... resultsDirectories) {
         generate(outputDirectory, Arrays.asList(resultsDirectories));
     }
 
+    /**
+     * Generates the report into the given output. It does not commit the output: the caller owns it.
+     * Added by allure-server.
+     *
+     * @param output             where the files of the report are written
+     * @param resultsDirectories the folders with the results
+     */
+    public void generate(final ReportOutput output, final List<Path> resultsDirectories) {
+        generate(new OutputReportStorage(output), output, resultsDirectories);
+    }
+
     private void generate(final ReportStorage storage,
-                          final Path outputDirectory,
+                          final ReportOutput output,
                           final List<Path> resultsDirectories) {
         final List<LaunchResults> results = resultsDirectories.stream()
                 .filter(this::isValidResultsDirectory)
                 .map(this::readResults)
                 .collect(Collectors.toList());
         aggregate(results, storage);
-        new ReportWebGenerator().generate(configuration, storage, outputDirectory);
+        new ReportWebGenerator().generate(configuration, storage, output);
     }
 
     public void generateSingleFile(final Path outputDirectory, final List<Path> resultsDirectories) {
         final InMemoryReportStorage storage = new InMemoryReportStorage();
-        generate(storage, outputDirectory, resultsDirectories);
+        generate(storage, new DirectoryReportOutput(outputDirectory), resultsDirectories);
     }
 
     private boolean isValidResultsDirectory(final Path resultsDirectory) {

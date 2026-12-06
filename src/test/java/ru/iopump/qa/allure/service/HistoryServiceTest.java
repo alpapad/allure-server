@@ -242,15 +242,53 @@ class HistoryServiceTest {
 
     @Test
     @DisplayName("should fail with the file name when a generated history file is missing")
-    void missingGeneratedFile(@TempDir Path report) throws IOException {
-        Files.createDirectories(report.resolve("history"));
+    void missingGeneratedFile(@TempDir Path dir) throws IOException {
+        final Path zip = zipOf(dir.resolve("report.zip"), Map.of("history/history-trend.json", "[{}]"));
 
-        assertThatThrownBy(() -> history.readGenerated(report))
+        assertThatThrownBy(() -> history.readGenerated(zip))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("history.json");
     }
 
+    @Test
+    @DisplayName("should fail when the generated report is not a zip file")
+    void notAZip(@TempDir Path dir) throws IOException {
+        final Path file = Files.writeString(dir.resolve("report.zip"), "this is not a zip");
+
+        assertThatThrownBy(() -> history.readGenerated(file))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("report.zip");
+    }
+
+    @Test
+    @DisplayName("should read the five history files from the zip")
+    void readsGeneratedFromZip(@TempDir Path dir) throws IOException {
+        final Path zip = zipOf(dir.resolve("report.zip"), Map.of(
+            "history/history.json", "{\"h\":{}}",
+            "history/history-trend.json", "[{\"buildOrder\":7}]",
+            "history/duration-trend.json", "[{}]",
+            "history/retry-trend.json", "[{}]",
+            "history/categories-trend.json", "[{}]"));
+
+        final GeneratedHistory generated = history.readGenerated(zip);
+
+        assertThat(generated.executorBuildOrder()).isEqualTo(7L);
+        assertThat(generated.historyJson().has("h")).isTrue();
+    }
+
     ///// helpers /////
+
+    /** Writes a small zip file with the given entries. */
+    private static Path zipOf(Path zip, Map<String, String> entries) throws IOException {
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            for (Map.Entry<String, String> entry : entries.entrySet()) {
+                out.putNextEntry(new java.util.zip.ZipEntry(entry.getKey()));
+                out.write(entry.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+        }
+        return zip;
+    }
 
     private record Saved(ReportEntity entity, GeneratedHistory generated, ExecutorInfo executor) {
     }

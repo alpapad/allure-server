@@ -116,8 +116,8 @@ class GoldenHistoryTest {
             final List<Path> dirs = new ArrayList<>(List.of(resultsD));
             snapshot.ifPresent(dirs::add);
             final Path reportD = work.resolve("d-report-" + k);
-            fork.generate(reportD, dirs);
-            final GeneratedHistory generated = history.readGenerated(reportD);
+            final Path zipD = GoldenSupport.generateZipAndUnpack(fork, dirs, reportD);
+            final GeneratedHistory generated = history.readGenerated(zipD);
             history.saveFinalBuild(reportEntity(uuid), generated, executor(k, reportUrl));
             alive.put(uuid, reportUrl);
 
@@ -172,11 +172,11 @@ class GoldenHistoryTest {
             final List<Path> dirs = new ArrayList<>(List.of(results));
             history.writeSnapshot("golden/depth", alive::get, work.resolve("snapshot-" + k)).ifPresent(dirs::add);
             final Path report = work.resolve("report-" + k);
-            fork.generate(report, dirs);
+            final Path zip = GoldenSupport.generateZipAndUnpack(fork, dirs, report);
             history.saveFinalBuild(
                 ReportEntity.builder().uuid(uuid).path("golden/depth").url(reportUrl).active(true)
                     .createdDateTime(LocalDateTime.now(ZoneOffset.UTC)).build(),
-                history.readGenerated(report), executor(k, reportUrl));
+                history.readGenerated(zip), executor(k, reportUrl));
             alive.put(uuid, reportUrl);
             last = report;
         }

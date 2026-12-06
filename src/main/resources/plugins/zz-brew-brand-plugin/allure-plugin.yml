@@ -1,0 +1,7 @@
+id: brew-brand
+name: Brew.QA brand
+description: Brew.QA sidebar brand and tab icon
+cssFiles:
+  - brew-brand.css
+jsFiles:
+  - brew-brand.js

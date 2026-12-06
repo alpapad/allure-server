@@ -2,7 +2,10 @@ package io.qameta.allure.golden;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.qameta.allure.ReportGenerator;
 import io.qameta.allure.core.Plugin;
+import io.qameta.allure.output.DuplicatePolicy;
+import io.qameta.allure.output.ZipReportOutput;
 import ru.iopump.qa.allure.helper.AllureReportGenerator;
 import ru.iopump.qa.allure.helper.plugin.AllurePluginLoader;
 
@@ -12,11 +15,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -85,6 +91,47 @@ public final class GoldenSupport {
         assertThat(process.exitValue()).as("exit code of upstream allure. Output: " + Files.readString(log))
             .isZero();
         Files.deleteIfExists(log);
+    }
+
+    /**
+     * Generates a report with the fork into a zip file ({@link ZipReportOutput}, policy THROW), and unpacks the
+     * zip into a folder for the compare.
+     *
+     * @return the zip file {@code <folder>.zip}
+     */
+    static Path generateZipAndUnpack(ReportGenerator fork, List<Path> dirs, Path folder) throws IOException {
+        final Path zip = folder.resolveSibling(folder.getFileName() + ".zip");
+        try (ZipReportOutput out = new ZipReportOutput(zip, DuplicatePolicy.THROW)) {
+            fork.generate(out, dirs);
+            out.commit();
+        }
+        unzip(zip, folder);
+        return zip;
+    }
+
+    /** Reads one entry of a zip file as text. */
+    public static String readZipEntry(Path zip, String name) throws IOException {
+        try (ZipFile file = new ZipFile(zip.toFile())) {
+            final ZipEntry entry = file.getEntry(name);
+            assertThat(entry).as("entry " + name + " in " + zip.getFileName()).isNotNull();
+            try (InputStream in = file.getInputStream(entry)) {
+                return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+        }
+    }
+
+    /** Unpacks a zip file into a folder. */
+    static void unzip(Path zip, Path folder) throws IOException {
+        try (ZipFile file = new ZipFile(zip.toFile())) {
+            for (ZipEntry entry : Collections.list(file.entries())) {
+                final Path target = folder.resolve(entry.getName());
+                assertThat(target.normalize().startsWith(folder.normalize())).as("entry " + entry.getName()).isTrue();
+                Files.createDirectories(target.getParent());
+                try (InputStream in = file.getInputStream(entry)) {
+                    Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
     }
 
     static void copyDirectory(Path from, Path to) throws IOException {

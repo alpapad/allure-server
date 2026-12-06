@@ -27,6 +27,10 @@ keeps its licence header. A file that we change has the line "Modified by allure
 | Source changes | Each changed Java file has the line "Modified by allure-server" under its licence header. The template file index.html.ftl has no such line. See the next three rows. |
 | Deleted code | `ga/` (`GaPlugin`, `GaEvent`, `GaParameters`, `GaRequest`), `mail/MailPlugin.java` and `tpl/mail.html.ftl`, `influxdb/` (`InfluxDbExportPlugin`, `InfluxDbMetricLine`), `prometheus/` (`PrometheusExportPlugin`, `PrometheusMetricLine`), and `DummyReportGenerator.java`. GA sends data to a third party. Mail, InfluxDB and Prometheus write `export/*` files that nobody in this project reads. The dummy generator has no user. |
 | Edited code | `ConfigurationBuilder` (plugin lists), `ReportWebPlugin` and `ReportWebGenerator` (no `NO_ANALYTICS` and no `analyticsDisable`), `tpl/index.html.ftl` (no `gtag` script), and `Constants` in `allure-plugin-api` (no `NO_ANALYTICS`). |
+| Report output | New package `io.qameta.allure.output`: `ReportOutput` (the place where the files of a report are written), `DirectoryReportOutput` (a folder, for tests and for the single-file mode), `ZipReportOutput` (one zip file) and `OutputReportStorage` (the `ReportStorage` of the `data/**` files). `ZipReportOutput` writes `<name>.zip.tmp` and moves it to the final name with an atomic move when the report is complete. Entries of an already-compressed type (png, jpg, jpeg, gif, webp, mp4, webm, zip, gz) are STORED, all other entries are DEFLATED. A duplicate name follows a `DuplicatePolicy` (`THROW` in tests, `KEEP_FIRST` in the server). Only `java.util.zip` is used, not `jdk.zipfs` (native image). |
+| `ReportGenerator` | New method `generate(ReportOutput, List<Path>)`. The `Path` overloads keep the upstream behavior (they use a `DirectoryReportOutput`). `generateSingleFile` writes `index.html` through a `DirectoryReportOutput`. |
+| `ReportWebGenerator` | Writes through a `ReportOutput`. `index.html` is rendered in memory and then written with `put`. The `Path` overload stays for the shape of upstream. |
+| `FileSystemReportStorage` | Deleted. `OutputReportStorage` and `DirectoryReportOutput` replace it. |
 | Export files | The `export/` files `mail.html`, `influxDbData.txt` and `prometheusData.txt` are not in new reports. |
 
 ## Not copied
@@ -39,7 +43,7 @@ sources, and the plugins that the server does not use.
 `GoldenReportTest` (root project) makes a report with this generator and a report with upstream 2.39.0
 (`allure-commandline`, test only) from the same results. It compares the folders `data` and `widgets` and
 the web assets. The compare does not include `export/` and `index.html`, so the dropped outputs do not fail it.
-`NoAnalyticsTest` checks that the removed classes and outputs are not present.
+`GoldenZipTest` compares the folder output and the zip output of the same generation (the folders `data` and `widgets` with the normalizer of the golden test, all other files byte for byte). `NoAnalyticsTest` checks that the removed classes and outputs are not present.
 
 Each `test` run of the root project depends on the task `unpackUpstreamAllureCli`. The first time, this task
 downloads `allure-commandline` 2.39.0 from Maven Central. A machine that is offline and has no Gradle cache

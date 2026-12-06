@@ -8,6 +8,8 @@ import io.qameta.allure.ReportStorage;
 import io.qameta.allure.core.Configuration;
 import io.qameta.allure.core.LaunchResults;
 import io.qameta.allure.core.Plugin;
+import io.qameta.allure.output.DuplicatePolicy;
+import io.qameta.allure.output.ZipReportOutput;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
 import ru.iopump.qa.allure.helper.plugin.AllurePluginLoader;
 import ru.iopump.qa.allure.helper.plugin.AllureServerPlugin;
+import ru.iopump.qa.allure.helper.plugin.LogoPlugin;
 import ru.iopump.qa.allure.properties.AllureProperties;
 import ru.iopump.qa.allure.properties.TmsProperties;
 
@@ -61,11 +64,17 @@ public final class AllureReportGenerator {
     }
 
     private Configuration configuration() {
-        return ConfigurationBuilder
+        final Resource logo = allureProperties == null ? null : allureProperties.logo();
+        final String title = allureProperties == null ? null : allureProperties.title();
+        final ConfigurationBuilder builder = ConfigurationBuilder
             .bundled()
-            .withPlugins(loadPlugins())
-            .withExtensions(List.of(aggregatorGrabber, ciExecutor))
-            .build();
+            .withPlugins(loadPlugins(logo))
+            .withExtensions(List.of(aggregatorGrabber, ciExecutor));
+        // The title is part of the generation: the summary widget and the title of index.html use it.
+        if (StringUtils.isNotBlank(title)) {
+            builder.withReportName(title);
+        }
+        return builder.build();
     }
 
     ///// PRIVATE /////
@@ -75,7 +84,7 @@ public final class AllureReportGenerator {
     }
 
     @SneakyThrows
-    private static List<Plugin> loadPlugins() {
+    private static List<Plugin> loadPlugins(Resource logo) {
         final Path pluginsDirectory = Optional.ofNullable(System.getProperty("allure.plugins.directory"))
             .map(Paths::get)
             .filter(Files::isDirectory)
@@ -84,13 +93,18 @@ public final class AllureReportGenerator {
         log.info("Found plugins directory {}", pluginsDirectory);
         final AllurePluginLoader loader = new AllurePluginLoader(AllureReportGenerator.class.getClassLoader());
         try (Stream<Path> pluginDirs = Files.list(pluginsDirectory)) {
-            return pluginDirs
+            final List<Plugin> plugins = pluginDirs
                 .filter(Files::isDirectory)
                 .sorted()
                 .map(loader::loadPlugin)
                 .flatMap(Optional::stream)
                 .peek(p -> log.info("Found {} plugin", p.getConfig()))
                 .collect(Collectors.toList());
+            if (logo != null && plugins.stream().noneMatch(LogoPlugin::isLogoPlugin)) {
+                log.warn("allure.logo is set, but the plugin '{}' is not loaded. The logo is not used.", LogoPlugin.PLUGIN_ID);
+            }
+            // The logo is written once into a private temporary folder, not into the plugins folder.
+            return plugins.stream().map(p -> LogoPlugin.wrap(p, logo)).collect(Collectors.toList());
         }
     }
 
@@ -137,7 +151,22 @@ public final class AllureReportGenerator {
         return to;
     }
 
-    public Path generate(Path outputDirectory, List<Path> resultsDirectories, String reportUrl) {
+    /**
+     * Generates the report of the given results into one zip file.
+     *
+     * <p>The zip is written as {@code <zipFile>.tmp} and moved to {@code zipFile} when it is complete. A failed
+     * generation leaves neither file. The branding, the title and the custom logo are part of the generation.
+     *
+     * <p>The listeners get a logical path: the path of the zip file without {@code .zip}. There is no folder
+     * with that name. A listener must use only the file name of this path (the report uuid) and must not read
+     * files from it. The listeners run after the zip is committed, so a listener cannot change the zip.
+     *
+     * @param zipFile           the zip file to make
+     * @param resultsDirectories the folders with the results
+     * @param reportUrl         the URL of the report
+     * @return the zip file
+     */
+    public Path generate(Path zipFile, List<Path> resultsDirectories, String reportUrl) {
         var ctx = new PluginContext(reportUrl);
 
         var effectiveListeners = listeners.stream()
@@ -154,14 +183,19 @@ public final class AllureReportGenerator {
 
         final Collection<LaunchResults> launchesResults;
         synchronized (aggregatorGrabber) {
-            delegate.generate(outputDirectory, resultsDirectories);
+            try (ZipReportOutput out = new ZipReportOutput(zipFile, DuplicatePolicy.KEEP_FIRST)) {
+                delegate.generate(out, resultsDirectories);
+                out.commit();
+            }
             launchesResults = aggregatorGrabber.launchesResults();
         }
 
+        final String zipName = zipFile.toString();
+        final Path logical = Paths.get(StringUtils.removeEnd(zipName, ".zip"));
         effectiveListeners.parallelStream()
-            .forEach(listener -> evaluateListener(() -> listener.onGenerationFinish(outputDirectory, launchesResults, ctx), listener.getName(), "after generation"));
+            .forEach(listener -> evaluateListener(() -> listener.onGenerationFinish(logical, launchesResults, ctx), listener.getName(), "after generation"));
 
-        return outputDirectory;
+        return zipFile;
     }
 
     @Getter

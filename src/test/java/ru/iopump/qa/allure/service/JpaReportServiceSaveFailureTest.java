@@ -68,19 +68,19 @@ class JpaReportServiceSaveFailureTest {
     }
 
     @Test
-    @DisplayName("should leave no folder, no mapping and no deleted report when the save fails")
+    @DisplayName("should leave no zip, no mapping and no deleted report when the save fails")
     void failedSaveLeavesNothing(@TempDir Path work) throws IOException {
         final ReportEntity first = generate(work, 1);
         final ReportEntity second = generate(work, 2);
         final long buildRows = builds.count();
-        final List<String> foldersBefore = folders();
+        final List<String> filesBefore = files();
         clearInvocations(redirection);
         doThrow(new IllegalStateException("save failed")).when(history).saveFinalBuild(any(), any(), any());
 
         assertThatThrownBy(() -> generate(work, 3)).isInstanceOf(IllegalStateException.class);
 
-        assertThat(folders()).containsExactlyInAnyOrderElementsOf(foldersBefore)
-            .contains(first.getUuid().toString(), second.getUuid().toString());
+        assertThat(files()).containsExactlyInAnyOrderElementsOf(filesBefore)
+            .contains(first.getUuid() + ".zip", second.getUuid() + ".zip");
         verify(redirection, never()).mapRequestTo(any(), any());
         assertThat(reports.findOneByUuid(first.getUuid())).isPresent();
         assertThat(reports.findOneByUuid(second.getUuid())).isPresent();
@@ -88,9 +88,10 @@ class JpaReportServiceSaveFailureTest {
         assertThat(builds.count()).isEqualTo(buildRows);
     }
 
-    private List<String> folders() throws IOException {
+    /** The report files in the reports folder (zip files and tmp files). The history folder is left out. */
+    private List<String> files() throws IOException {
         try (Stream<Path> list = Files.list(service.getReportsDir())) {
-            return list.filter(Files::isDirectory).map(p -> p.getFileName().toString())
+            return list.map(p -> p.getFileName().toString())
                 .filter(name -> !"history".equals(name)).toList();
         }
     }

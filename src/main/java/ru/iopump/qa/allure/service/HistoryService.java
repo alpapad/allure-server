@@ -24,6 +24,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneOffset;
@@ -35,6 +36,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.stream.Collectors;
 
 /**
@@ -189,21 +192,25 @@ public class HistoryService {
     }
 
     /**
-     * Reads the five history files that the generator wrote. This is the only method that reads the report
-     * folder.
+     * Reads the five history files that the generator wrote. This is the only method that reads the zip of
+     * the report.
      *
-     * @param reportDir the folder of the generated report
+     * @param zipFile the zip file of the generated report
      * @return the content of the five files
      * @throws IllegalStateException when a file is missing or is not valid JSON of the expected kind
      */
-    public GeneratedHistory readGenerated(@NonNull Path reportDir) {
-        final JsonNode history = readFile(reportDir, HISTORY_FILE, false);
-        final JsonNode historyTrend = readFile(reportDir, HISTORY_TREND_FILE, true);
-        final JsonNode durationTrend = readFile(reportDir, DURATION_TREND_FILE, true);
-        final JsonNode retryTrend = readFile(reportDir, RETRY_TREND_FILE, true);
-        final JsonNode categoriesTrend = readFile(reportDir, CATEGORIES_TREND_FILE, true);
-        return new GeneratedHistory(history, historyTrend, durationTrend, retryTrend, categoriesTrend,
-            longOrNull(historyTrend.get(0).get("buildOrder")));
+    public GeneratedHistory readGenerated(@NonNull Path zipFile) {
+        try (ZipFile zip = new ZipFile(zipFile.toFile())) {
+            final JsonNode history = readFile(zip, HISTORY_FILE, false);
+            final JsonNode historyTrend = readFile(zip, HISTORY_TREND_FILE, true);
+            final JsonNode durationTrend = readFile(zip, DURATION_TREND_FILE, true);
+            final JsonNode retryTrend = readFile(zip, RETRY_TREND_FILE, true);
+            final JsonNode categoriesTrend = readFile(zip, CATEGORIES_TREND_FILE, true);
+            return new GeneratedHistory(history, historyTrend, durationTrend, retryTrend, categoriesTrend,
+                longOrNull(historyTrend.get(0).get("buildOrder")));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read the generated report " + zipFile.getFileName(), e);
+        }
     }
 
     /**
@@ -346,14 +353,14 @@ public class HistoryService {
         }
     }
 
-    private JsonNode readFile(Path reportDir, String name, boolean array) {
-        final Path file = reportDir.resolve(HISTORY_DIR).resolve(name);
-        if (!Files.isRegularFile(file)) {
-            throw new IllegalStateException("The generated history file '" + name + "' is missing in '" + reportDir + "'");
+    private JsonNode readFile(ZipFile zip, String name, boolean array) throws IOException {
+        final ZipEntry entry = zip.getEntry(HISTORY_DIR + "/" + name);
+        if (entry == null) {
+            throw new IllegalStateException("The generated history file '" + name + "' is missing in the report zip");
         }
         final JsonNode node;
-        try {
-            node = mapper.readTree(file.toFile());
+        try (InputStream in = zip.getInputStream(entry)) {
+            node = mapper.readTree(in);
         } catch (JacksonException e) {
             throw new IllegalStateException("The generated history file '" + name + "' is not valid JSON", e);
         }

@@ -21,16 +21,18 @@ import io.qameta.allure.PluginConfiguration;
 import io.qameta.allure.ReportGenerationException;
 import io.qameta.allure.ReportStorage;
 import io.qameta.allure.context.FreemarkerContext;
+import io.qameta.allure.output.DirectoryReportOutput;
+import io.qameta.allure.output.ReportOutput;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -51,10 +53,19 @@ public class ReportWebGenerator {
     private static final String TEXT_JAVASCRIPT = "text/javascript";
     private static final String TEXT_CSS = "text/css";
 
-    @SuppressWarnings({"ExecutableStatementCount", "PMD.NcssCount"})
+    /**
+     * Writes the web files into a folder. Kept for the shape of upstream Allure.
+     */
     public void generate(final Configuration configuration,
                          final ReportStorage reportStorage,
                          final Path outputDirectory) {
+        generate(configuration, reportStorage, new DirectoryReportOutput(outputDirectory));
+    }
+
+    @SuppressWarnings({"ExecutableStatementCount", "PMD.NcssCount"})
+    public void generate(final Configuration configuration,
+                         final ReportStorage reportStorage,
+                         final ReportOutput outputDirectory) {
 
         final boolean inline = reportStorage instanceof InMemoryReportStorage;
 
@@ -117,11 +128,7 @@ public class ReportWebGenerator {
 
         final FreemarkerContext context = configuration.requireContext(FreemarkerContext.class);
 
-        try (Writer writer = Files
-                .newBufferedWriter(
-                        Files.createDirectories(outputDirectory).resolve("index.html"),
-                        StandardCharsets.UTF_8
-                )) {
+        try (Writer writer = new StringWriter()) {
             final Template template = context.getValue().getTemplate("index.html.ftl");
             final Map<String, Object> dataModel = new HashMap<>();
 
@@ -148,6 +155,7 @@ public class ReportWebGenerator {
             dataModel.put("allureVersion", configuration.getVersion());
 
             template.process(dataModel, writer);
+            outputDirectory.put("index.html", writer.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
             throw new ReportGenerationException("could not generate report web", e);
         }
@@ -191,22 +199,18 @@ public class ReportWebGenerator {
         );
     }
 
-    private static void write(final Path outputDirectory, final String name, final byte[] bytes) {
+    private static void write(final ReportOutput output, final String name, final byte[] bytes) {
         try {
-            final Path target = outputDirectory.resolve(name);
-            Files.createDirectories(target.getParent());
-            Files.write(target, bytes);
-        } catch (IOException e) {
+            output.put(name, bytes);
+        } catch (UncheckedIOException e) {
             throw new ReportGenerationException("Can't write bytes " + name, e);
         }
     }
 
-    private static void write(final Path outputDirectory, final String name, final Path path) {
+    private static void write(final ReportOutput output, final String name, final Path path) {
         try {
-            final Path target = outputDirectory.resolve(name);
-            Files.createDirectories(target.getParent());
-            Files.copy(path, target, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
+            output.put(name, path);
+        } catch (UncheckedIOException e) {
             throw new ReportGenerationException("Can't write file " + name, e);
         }
     }

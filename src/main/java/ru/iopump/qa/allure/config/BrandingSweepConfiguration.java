@@ -17,8 +17,7 @@ import java.util.stream.Stream;
  * after application startup. Runs once on {@link ApplicationReadyEvent}.
  *
  * <p>Depends directly on the Spring-owned {@link BrandingService} collaborator — not on the
- * concrete {@link ru.iopump.qa.allure.helper.plugin.BrandingPlugin} nor on the reflective
- * external-plugin discovery mechanism — so built-in branding is independent of external-plugin
+ * reflective external-plugin discovery mechanism — so built-in branding is independent of external-plugin
  * scanning. Idempotent: directories already containing the branding marker are skipped by
  * {@link BrandingService#applyBranding(Path)}.
  */

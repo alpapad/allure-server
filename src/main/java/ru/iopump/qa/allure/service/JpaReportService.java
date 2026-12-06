@@ -118,14 +118,14 @@ public class JpaReportService {
 
         // delete the folders of the inactive reports
         entitiesInactive
-            .forEach(e -> deleteQuietly(reportsDir.resolve(e.getUuid().toString()).toFile()));
+            .forEach(e -> ReportFiles.deleteQuietly(reportsDir, e.getUuid()));
 
         return entitiesInactive;
     }
 
     public void internalDeleteByUUID(UUID uuid) throws IOException {
         repository.deleteById(uuid);
-        FileUtils.deleteDirectory(reportsDir.resolve(uuid.toString()).toFile());
+        ReportFiles.delete(reportsDir, uuid);
     }
 
     /**
@@ -141,7 +141,7 @@ public class JpaReportService {
         final ReportEntity entity = repository.findOneByUuid(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report '" + uuid + "' not found"));
         repository.deleteById(id);
-        FileUtils.deleteDirectory(reportsDir.resolve(id.toString()).toFile());
+        ReportFiles.delete(reportsDir, id);
         log.info("Report '{}' deleted", id);
         return entity;
     }
@@ -157,7 +157,7 @@ public class JpaReportService {
         final Collection<ReportEntity> res = repository.findAllByCreatedDateTimeIsBefore(date);
         res.forEach(e -> {
             repository.deleteById(e.getUuid());
-            deleteQuietly(reportsDir.resolve(e.getUuid().toString()).toFile());
+            ReportFiles.deleteQuietly(reportsDir, e.getUuid());
         });
         return res;
     }
@@ -179,7 +179,7 @@ public class JpaReportService {
         final UUID id = UUID.fromString(uuid);
         return repository.findOneByUuid(id)
             .map(entity -> {
-                final long computedKb = ReportEntity.sizeKB(reportsDir.resolve(id.toString()));
+                final long computedKb = ReportFiles.sizeKB(reportsDir, id);
                 if (computedKb > 0L) {
                     entity.setSize(computedKb);
                     repository.saveAndFlush(entity);
@@ -302,8 +302,8 @@ public class JpaReportService {
         final Collection<ReportEntity> pathReports = repository.findByPathOrderByCreatedDateTimeDesc(reportPath);
         final Optional<ReportEntity> prevEntity = pathReports.stream().findFirst();
 
-        // New uuid directory
-        final Path destination = reportsDir.resolve(uuid.toString());
+        // New report: one zip file, no folder
+        final Path destination = ReportFiles.zip(reportsDir, uuid);
 
         // Add CI executor information
         var safeExecutorInfo = addExecutionInfo(
@@ -336,6 +336,10 @@ public class JpaReportService {
 
             // The history that the generator computed. A missing file fails the generation.
             generated = history.readGenerated(destination);
+        } catch (RuntimeException e) {
+            // A failed generation leaves no zip (the generator already removed its tmp file)
+            ReportFiles.deleteQuietly(reportsDir, uuid);
+            throw e;
         } finally {
 
             // Delete tmp history
@@ -376,12 +380,13 @@ public class JpaReportService {
                 prevEntity.flatMap(e -> repository.findOneByUuid(e.getUuid())).ifPresent(e -> e.setActive(false));
             });
         } catch (RuntimeException e) {
-            // Nothing is committed, so the new folder is an orphan. The old reports and the mapping stay as they were.
-            deleteQuietly(destination.toFile());
+            // Nothing is committed, so the new zip is an orphan. The old reports and the mapping stay as they were.
+            ReportFiles.deleteQuietly(reportsDir, uuid);
             throw e;
         }
 
         // After the commit: the mapping and the retention of the old reports
+        // W05 serves the zip of this uuid
         redirection.mapRequestTo(newEntity.getPath(), reportsDir.resolve(uuid.toString()).toString());
         final long levelBefore = newEntity.getLevel();
         handleMaxHistory(newEntity);
@@ -418,7 +423,7 @@ public class JpaReportService {
                 final var toDelete = allReports.stream().skip(max).toList();
                 toDelete.forEach(e -> {
                     log.info("Report '{}' will be deleted", e);
-                    deleteQuietly(reportsDir.resolve(e.getUuid().toString()).toFile());
+                    ReportFiles.deleteQuietly(reportsDir, e.getUuid());
                     repository.delete(e);
                 });
 

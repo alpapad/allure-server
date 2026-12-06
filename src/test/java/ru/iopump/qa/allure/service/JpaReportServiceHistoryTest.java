@@ -24,10 +24,12 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -92,13 +94,13 @@ class JpaReportServiceHistoryTest {
         final ReportEntity fourth = generate(path, work, 4);
 
         assertThat(builds.count()).isEqualTo(4);
-        final Path historyDir = service.getReportsDir().resolve(fourth.getUuid().toString()).resolve("history");
-        final JsonNode trend = mapper.readTree(historyDir.resolve("history-trend.json").toFile());
+        final Path zip = ReportFiles.zip(service.getReportsDir(), fourth.getUuid());
+        final JsonNode trend = mapper.readTree(GoldenSupport.readZipEntry(zip, "history/history-trend.json"));
         assertThat(trend.size()).isEqualTo(4);
         assertThat(trend.get(0).get("reportUrl").asString()).contains(fourth.getUuid().toString());
         assertThat(hasLink(trend.get(1))).as("link of the deleted report").isFalse();
         assertThat(hasLink(trend.get(2))).isTrue();
-        final JsonNode items = mapper.readTree(historyDir.resolve("history.json").toFile()).get("h-1").get("items");
+        final JsonNode items = mapper.readTree(GoldenSupport.readZipEntry(zip, "history/history.json")).get("h-1").get("items");
         assertThat(items.size()).isEqualTo(4);
         assertThat(hasLink(items.get(0))).isTrue();
         assertThat(hasLink(items.get(1))).as("item of the deleted report").isFalse();
@@ -129,6 +131,35 @@ class JpaReportServiceHistoryTest {
     }
 
     @Test
+    @DisplayName("should make one zip file with index.html and no report folder")
+    void generateMakesOneZip(@TempDir Path work) throws IOException {
+        final Path results = work.resolve("zip-results");
+        GoldenSupport.writeResult(results, UUID.nameUUIDFromBytes("zip-a".getBytes()).toString(),
+            "h-1", "passed", null, 1_700_000_000_000L, 1_700_000_000_010L);
+        // an attachment of a few KB, so that the size in KB is more than 0
+        final byte[] noise = new byte[8 * 1024];
+        new java.util.Random(1).nextBytes(noise);
+        Files.write(results.resolve("big-attachment.txt"), noise);
+        Files.writeString(results.resolve("a2-result.json"), """
+            {"uuid":"a2","historyId":"h-2","fullName":"x.h2","name":"h-2","status":"passed","stage":"finished",
+            "start":1700000000020,"stop":1700000000030,
+            "attachments":[{"name":"big","source":"big-attachment.txt","type":"text/plain"}]}""");
+
+        final ReportEntity report = service.generate("zip", List.of(results), false, null, BASE_URL);
+
+        final Path reportsDir = service.getReportsDir();
+        final Path zip = ReportFiles.zip(reportsDir, report.getUuid());
+        assertThat(zip).isRegularFile();
+        assertThat(GoldenSupport.readZipEntry(zip, "index.html")).contains("<html");
+        assertThat(ReportFiles.folder(reportsDir, report.getUuid())).doesNotExist();
+        try (Stream<Path> files = Files.list(reportsDir)) {
+            assertThat(files.map(p -> p.getFileName().toString())).noneMatch(name -> name.endsWith(".tmp"));
+        }
+        assertThat(report.getSize()).isGreaterThan(0L);
+        assertThat(reports.findOneByUuid(report.getUuid()).orElseThrow().getSize()).isGreaterThan(0L);
+    }
+
+    @Test
     @DisplayName("should write no history rows for an uploaded report")
     void uploadWritesNoHistory() throws IOException {
         final ReportEntity uploaded = service.uploadReport("uploaded", zipWithIndex(), null, BASE_URL);
@@ -154,8 +185,8 @@ class JpaReportServiceHistoryTest {
         assertThat(tests.count()).isZero();
         assertThat(stats.count()).isZero();
         assertThat(categories.count()).isZero();
-        assertThat(service.getReportsDir().resolve(second.getUuid().toString()).resolve("index.html")).exists();
-        assertThat(service.getReportsDir().resolve(first.getUuid().toString())).doesNotExist();
+        assertThat(ReportFiles.zip(service.getReportsDir(), second.getUuid())).exists();
+        assertThat(ReportFiles.zip(service.getReportsDir(), first.getUuid())).doesNotExist();
     }
 
     @Test
