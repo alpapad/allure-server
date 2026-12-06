@@ -2,10 +2,10 @@ package ru.iopump.qa.allure.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,10 +41,23 @@ public class SystemSettingsService implements ApplicationRunner {
      * {@link #readExisting()} are invoked transactionally from the non-transactional
      * {@link #run(ApplicationArguments)} entry point (a plain {@code this.} call would
      * bypass the proxy and the {@code @Transactional} advice).
+     * <p>
+     * The proxy comes from an {@link ObjectProvider}, not from a {@code @Lazy} field: a {@code @Lazy}
+     * field of a class type needs a second CGLIB proxy class, and Spring AOT (native image,
+     * {@code -Dspring.aot.enabled=true}) gives it the name of the transactional proxy class, so the
+     * context does not start.
      */
-    @Lazy
     @Autowired
+    private ObjectProvider<SystemSettingsService> selfProvider;
+
     private SystemSettingsService self;
+
+    private SystemSettingsService self() {
+        if (self == null) {
+            self = selfProvider.getObject();
+        }
+        return self;
+    }
 
     /**
      * Seeds the singleton settings row and primes the in-memory cache. Runs as an
@@ -62,10 +75,10 @@ public class SystemSettingsService implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         Snapshot snapshot;
         try {
-            snapshot = self.seedIfAbsent();
+            snapshot = self().seedIfAbsent();
         } catch (DataIntegrityViolationException raceLost) {
             log.info("System settings row was inserted concurrently — re-reading");
-            snapshot = self.readExisting();
+            snapshot = self().readExisting();
         }
         cache.set(snapshot);
         log.info("System settings loaded: {}", cache.get());

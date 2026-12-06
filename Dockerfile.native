@@ -1,0 +1,72 @@
+# syntax=docker/dockerfile:1.7
+#
+# allure-server as a GraalVM native image (Spring Boot AOT + GraalVM native-image, no JVM at run time).
+#
+# The build applies the GraalVM plugin with -Pnative (see "NATIVE IMAGE" in build.gradle):
+#   processAot     - Spring AOT fixes the bean definitions and writes the reflection and resource hints.
+#   nativeCompile  - native-image compiles the application, the AOT hints, the hints in
+#                    src/main/resources/META-INF/native-image (GraalVM tracing agent, on H2 and PostgreSQL)
+#                    and the GraalVM reachability metadata repository into one executable.
+#
+# Limits of the native image (the JVM images ./Dockerfile and ./Dockerfile.aot do not have them):
+#   - Spring conditions and profiles are fixed at build time. The image has the default configuration: the
+#     "oauth" profile (OAuth2 login) is not in the image. Database, paths, ports, auth, cleanup and the other
+#     properties are read at run time as usual (H2 by default, PostgreSQL with SPRING_DATASOURCE_* and
+#     SPRING_JPA_DATABASE=postgresql, see docker-compose.yml).
+#   - No class loading at run time: extra Allure plugins work only when they have no Java classes (static
+#     files only, such as shadow-html-plugin), and external AllureServerPlugin jars (/ext) are not supported.
+#
+# Build: docker build -f Dockerfile.native -t allure-server:native .
+#        (about 10 minutes and up to NATIVE_XMX of memory for native-image)
+# Run:   docker run -p 8080:8080 -v ./allure-server-store:/allure allure-server:native
+
+###############################################################################
+# Stage 1 - build the native executable with GraalVM CE for JDK 25
+###############################################################################
+FROM ghcr.io/graalvm/native-image-community:25 AS build
+# git: build.gradle reads the commit for the build info.
+RUN microdnf install -y git findutils && microdnf clean all
+WORKDIR /src
+COPY gradle/ gradle/
+COPY gradlew build.gradle settings.gradle gradle.properties ./
+COPY src/ src/
+COPY tailwind.config.js ./
+ARG APP_VERSION=dev
+# Maximum heap of the native-image builder.
+ARG NATIVE_XMX=10g
+# More Gradle options, for example -PnativeDiagnostics (report missing registrations at run time).
+ARG GRADLE_OPTS_EXTRA=""
+# The cache mount keeps the Gradle distribution and dependencies between builds; it is not in the image.
+RUN --mount=type=cache,target=/root/.gradle,id=allure-server-native-gradle \
+    chmod +x gradlew \
+    && ./gradlew -Pnative -Pversion=$APP_VERSION -PnativeXmx=$NATIVE_XMX $GRADLE_OPTS_EXTRA \
+         nativeCompile -x test --no-daemon \
+    && mkdir /native && cp build/native/nativeCompile/allure-server build/native/nativeCompile/*.so /native/
+
+###############################################################################
+# Stage 2 - runtime
+# The executable links glibc dynamically. The builder has glibc 2.39, so the base must have the same or a
+# newer glibc: Debian 13 (trixie) has 2.41. zlib is part of the base. Same user (uid/gid 1000) and the same
+# data folder (/allure) as ./Dockerfile, so a store of the JVM image can be used.
+###############################################################################
+FROM debian:trixie-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 1000 app && useradd -u 1000 -g app -M -d /allure -s /usr/sbin/nologin app \
+    && mkdir -p /app /allure \
+    && chown -R app:app /allure
+WORKDIR /allure
+# The executable and the JDK libraries that native-image writes next to it (AWT, management). The executable
+# loads them from its own folder when code needs them (for example java.awt image handling).
+COPY --from=build --chown=app:app /native/ /app/
+
+USER app
+ARG PORT=8080
+EXPOSE ${PORT}
+# A native executable accepts the memory options of the JVM (-Xmx, -Xms, -Xmn) on its command line.
+ENV JAVA_OPTS="-Xmx2048m"
+# No curl or wget in the image: bash sends the request through /dev/tcp.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+ENTRYPOINT ["sh","-c","exec /app/allure-server $JAVA_OPTS"]

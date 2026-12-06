@@ -8,7 +8,6 @@ import io.qameta.allure.ReportStorage;
 import io.qameta.allure.core.Configuration;
 import io.qameta.allure.core.LaunchResults;
 import io.qameta.allure.core.Plugin;
-import io.qameta.allure.plugin.DefaultPluginLoader;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
@@ -20,10 +19,14 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
+import ru.iopump.qa.allure.helper.plugin.AllurePluginLoader;
 import ru.iopump.qa.allure.helper.plugin.AllureServerPlugin;
 import ru.iopump.qa.allure.properties.AllureProperties;
 import ru.iopump.qa.allure.properties.TmsProperties;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -32,10 +35,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Component
 @Slf4j
 public final class AllureReportGenerator {
+
+    /** List of the files in src/main/resources/plugins, written by the Gradle task allurePluginIndex. */
+    public static final String PLUGIN_INDEX = "META-INF/allure-server/plugins.idx";
 
     private final Collection<AllureServerPlugin> listeners;
     private final AllureProperties allureProperties;
@@ -75,31 +82,59 @@ public final class AllureReportGenerator {
             .orElseGet(AllureReportGenerator::extractDefaultPlugin);
 
         log.info("Found plugins directory {}", pluginsDirectory);
-        final DefaultPluginLoader loader = new DefaultPluginLoader();
-        final ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
-        return Files.list(pluginsDirectory)
-            .filter(Files::isDirectory)
-            .map(pluginDir -> loader.loadPlugin(classLoader, pluginDir))
-            .filter(Optional::isPresent)
-            .map(Optional::get)
-            .peek(p -> log.info("Found {} plugin", p.getConfig()))
-            .collect(Collectors.toList());
+        final AllurePluginLoader loader = new AllurePluginLoader(AllureReportGenerator.class.getClassLoader());
+        try (Stream<Path> pluginDirs = Files.list(pluginsDirectory)) {
+            return pluginDirs
+                .filter(Files::isDirectory)
+                .sorted()
+                .map(loader::loadPlugin)
+                .flatMap(Optional::stream)
+                .peek(p -> log.info("Found {} plugin", p.getConfig()))
+                .collect(Collectors.toList());
+        }
     }
 
+    /**
+     * Copies the bundled plugin folders from the class path to {@code allure/plugins}. The build writes
+     * the list of files to {@value #PLUGIN_INDEX}, because a native image cannot search the class path
+     * with a pattern. Without the list (for example a run from an IDE without Gradle) the class path is
+     * searched as before.
+     */
     private static Path extractDefaultPlugin() {
-        try {
-            final Resource[] resources = new PathMatchingResourcePatternResolver().getResources("/plugins/**");
-            final Path to = Paths.get("allure/plugins");
-            for (Resource resource : resources) {
-                Path targetItem = to.resolve(pluginRelPath(resource.getURL().getPath()));
-                if (resource.exists() && resource.isReadable()) {
-                    FileUtils.copyInputStreamToFile(resource.getInputStream(), targetItem.toFile());
+        final Path to = Paths.get("allure/plugins");
+        final ClassLoader classLoader = AllureReportGenerator.class.getClassLoader();
+        try (InputStream index = classLoader.getResourceAsStream(PLUGIN_INDEX)) {
+            if (index == null) {
+                return extractDefaultPluginByPattern(to);
+            }
+            final List<String> files = new String(index.readAllBytes(), StandardCharsets.UTF_8).lines()
+                .map(String::strip)
+                .filter(StringUtils::isNotEmpty)
+                .toList();
+            for (String file : files) {
+                try (InputStream content = classLoader.getResourceAsStream("plugins/" + file)) {
+                    if (content == null) {
+                        log.warn("Plugin file {} is in {} but not on the class path", file, PLUGIN_INDEX);
+                        continue;
+                    }
+                    FileUtils.copyInputStreamToFile(content, to.resolve(file).toFile());
                 }
             }
             return to;
         } catch (Exception exception) {
             throw new IllegalStateException("Error default plugins loading from resources '/plugins/**'", exception);
         }
+    }
+
+    private static Path extractDefaultPluginByPattern(Path to) throws IOException {
+        final Resource[] resources = new PathMatchingResourcePatternResolver().getResources("/plugins/**");
+        for (Resource resource : resources) {
+            Path targetItem = to.resolve(pluginRelPath(resource.getURL().getPath()));
+            if (resource.exists() && resource.isReadable()) {
+                FileUtils.copyInputStreamToFile(resource.getInputStream(), targetItem.toFile());
+            }
+        }
+        return to;
     }
 
     public Path generate(Path outputDirectory, List<Path> resultsDirectories, String reportUrl) {

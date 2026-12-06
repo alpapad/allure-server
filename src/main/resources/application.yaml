@@ -33,6 +33,10 @@ spring:
         config:
           default:
             loggerLevel: basic
+          # URL of the YouTrack client (IssuesClient). Here and not in @FeignClient, so that a native image reads
+          # it at run time.
+          youtrack-issues:
+            url: ${tms.api-base-url}
 
 server.port: ${PORT:8080}
 

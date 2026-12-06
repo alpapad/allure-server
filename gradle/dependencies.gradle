@@ -14,6 +14,20 @@ dependencies {
     /* Allure Generator */
     implementation "io.qameta.allure:allure-plugin-api:$allureVersion"
     implementation "io.qameta.allure:allure-generator:$allureVersion"
+    /* Allure report plugins bundled in src/main/resources/plugins. Their jars are on the application
+       class path, so a native image can compile their classes; processResources does not copy the jars
+       into the plugin folders (see build.gradle). Only the plugin jars, allure-jira-commons and xmlwise
+       come from the folders: the jackson, byte-buddy and kotlin copies in the lib folders are older than
+       the versions the application uses, and a file dependency bypasses version resolution. */
+    implementation fileTree(dir: 'src/main/resources/plugins', include: '*/*.jar')
+    implementation files('src/main/resources/plugins/jira-plugin/lib/allure-jira-commons-2.29.0.jar',
+        'src/main/resources/plugins/xctest-plugin/lib/xmlwise-1.2.11.jar')
+    /* Run-time libraries of the jira and xray plugins (retrofit as in their lib folders; retrofit brings
+       okhttp 3, so no kotlin stdlib comes into the application). */
+    runtimeOnly 'com.squareup.retrofit2:retrofit:2.11.0'
+    runtimeOnly 'com.squareup.retrofit2:converter-jackson:2.11.0'
+    /* AllurePluginLoader reads allure-plugin.yml as the Allure plugin loader does (version from the BOM). */
+    implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml'
     /* QA lib */
     implementation("ru.iopump.qa:qa-tools:$qaLibVersion") { transitive false }
     /* Required by qa-tools ReflectionUtil for classpath scanning of AllureServerPlugin impls. */
@@ -47,6 +61,8 @@ dependencies {
     /* JTE - server-side templating */
     implementation "gg.jte:jte:$jteVersion"
     implementation "gg.jte:jte-spring-boot-starter-4:$jteVersion"
+    /* Writes native image hints for the precompiled templates (jteExtension in build.gradle). */
+    jteGenerate "gg.jte:jte-native-resources:$jteVersion"
 
     implementation "commons-io:commons-io:$apacheIoVersion"
     /* Logging API*/

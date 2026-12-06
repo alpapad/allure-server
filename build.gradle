@@ -15,6 +15,10 @@ plugins {
     id "gg.jte.gradle" version "3.2.5"
 
     id 'org.cyclonedx.bom' version '3.4.1'
+
+    // GraalVM native image (Dockerfile.native). Applied only with -Pnative, see "NATIVE IMAGE" below.
+    // 1.1.18 is the version that Spring Boot 4.2.0 manages (native-build-tools-plugin.version).
+    id 'org.graalvm.buildtools.native' version '1.1.18' apply false
 }
 apply from: './gradle/dependencies.gradle'
 apply from: './gradle/testing.gradle'
@@ -120,7 +124,9 @@ openApiGenerate {
     library = "spring-boot"
 
     inputSpec = "$rootDir/src/test/resources/tms/openapi-youtrack.json"
-    outputDir = "$projectDir/build/generated"
+    // Not build/generated: Spring AOT (processAot, -Pnative) writes build/generated/aot*, and the whole output
+    // folder of this task is a Java source folder, so the AOT sources would be compiled into the main classes.
+    outputDir = "$projectDir/build/generated-openapi"
 
     apiPackage = "org.brewcode.api.youtrack"
     invokerPackage = "org.brewcode.api.youtrack.invoker"
@@ -148,7 +154,7 @@ openApiGenerate {
 
 tasks.named("openApiGenerate") {
     doLast {
-        def directory = file("build/generated/src/main/java/org/brewcode/api/youtrack/model")
+        def directory = file("build/generated-openapi/src/main/java/org/brewcode/api/youtrack/model")
         directory.eachFile {
             def pattern = Pattern.compile('Type\\(value = (.+).class')
             def matcher = pattern.matcher(it.text)
@@ -337,6 +343,77 @@ tasks.named('processResources').configure {
 jte {
     sourceDirectory = file('src/main/jte').toPath()
     generate()
+    // Writes the native image reflection and resource hints for the precompiled templates
+    // (META-INF/native-image/jte-generated/...). The JVM build ignores them.
+    jteExtension('gg.jte.nativeimage.NativeResourcesExtension')
+}
+
+//// ALLURE REPORT PLUGINS ////
+
+// The jars of the bundled plugin folders are dependencies (gradle/dependencies.gradle), so the plugin
+// folders on the class path keep only allure-plugin.yml and the static files.
+tasks.named('processResources').configure {
+    exclude 'plugins/**/*.jar'
+}
+
+// Lists the files of the bundled plugin folders. AllureReportGenerator copies the plugin folders from the
+// class path with this list, because a native image cannot search the class path with a pattern.
+def allurePluginIndex = tasks.register('allurePluginIndex') {
+    group = 'build'
+    description = 'Writes the list of the bundled Allure plugin files (META-INF/allure-server/plugins.idx).'
+    def pluginFiles = fileTree('src/main/resources/plugins') { exclude '**/*.jar' }
+    def outputDir = layout.buildDirectory.dir('allure-plugin-index')
+    inputs.files(pluginFiles).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(outputDir)
+    doLast {
+        def index = outputDir.get().file('META-INF/allure-server/plugins.idx').asFile
+        index.parentFile.mkdirs()
+        def paths = []
+        pluginFiles.visit { if (!it.directory) paths << it.relativePath.pathString }
+        index.text = paths.sort().join('\n') + '\n'
+    }
+}
+sourceSets.main.resources.srcDir(allurePluginIndex)
+
+//// NATIVE IMAGE (GraalVM) ////
+
+// Applied only with -Pnative (Dockerfile.native), so the JVM build, Dockerfile and Dockerfile.aot do not
+// change. Build: ./gradlew -Pnative nativeCompile (needs GraalVM 25 as JAVA_HOME or GRAALVM_HOME).
+if (project.hasProperty('native')) {
+    apply plugin: 'org.graalvm.buildtools.native'
+
+    // Spring AOT fixes the bean definitions at build time. Spring Cloud refresh scope is not supported in
+    // AOT mode; the application does not use it.
+    tasks.named('processAot') {
+        args('--spring.cloud.refresh.enabled=false')
+    }
+
+    graalvmNative {
+        // GraalVM reachability metadata (H2, Hibernate, Logback, ...) from the shared repository.
+        metadataRepository {
+            enabled = true
+        }
+        binaries {
+            main {
+                imageName = 'allure-server'
+                buildArgs.addAll(
+                    '--no-fallback',
+                    // Allure and JTE write and read text files in UTF-8; keep all charsets.
+                    '-H:+AddAllCharsets',
+                    '--enable-url-protocols=http,https',
+                    '-march=compatibility'
+                )
+                // -PnativeDiagnostics: report every missing reflection/resource registration at run time
+                // (stack trace on stdout) without a change of behaviour. Use it to find gaps, not in production.
+                if (project.hasProperty('nativeDiagnostics')) {
+                    buildArgs.addAll('--exact-reachability-metadata', '-H:MissingRegistrationReportingMode=Warn')
+                }
+                if (project.hasProperty('nativeXmx')) {
+                    jvmArgs.add("-Xmx${project.property('nativeXmx')}")
+                }
+            }
+        }
+    }
 }
 
 bootJar {
