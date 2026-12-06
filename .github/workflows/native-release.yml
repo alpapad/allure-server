@@ -1,0 +1,253 @@
+name: Native Release
+
+# Builds the GraalVM native image (Dockerfile.native) for linux/amd64 and linux/arm64 and publishes it.
+#
+# Triggers:
+#   - a tag native-vX.Y.Z  -> images X.Y.Z-native and native, plus a GitHub Release with the two binaries
+#   - workflow_dispatch     -> images <version>-native (and native when "latest" is checked); no GitHub Release
+# The native tag prefix keeps this workflow apart from release.yml, which reacts to vX.Y.Z tags.
+#
+# Each architecture builds on a native runner (ubuntu-latest, ubuntu-24.04-arm): native-image cannot cross-compile, and
+# a QEMU build would take hours. native-image needs about 11 GB of memory (NATIVE_XMX=10g); the standard runners of a
+# public repository have 16 GB.
+#
+# Registries:
+#   - GHCR: always, ghcr.io/<owner>/allure-server, with the GITHUB_TOKEN.
+#   - Docker Hub: only when the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist. The image name comes from the
+#     repository variable DOCKERHUB_IMAGE (for example alpapad/allure-server), default <DOCKERHUB_USERNAME>/allure-server.
+
+on:
+  push:
+    tags:
+      - 'native-v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Image version (the tag becomes <version>-native). Empty = short commit hash.'
+        required: false
+        default: ''
+      latest:
+        description: 'Also move the "native" tag to this build'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: native-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GHCR_IMAGE: ghcr.io/${{ github.repository_owner }}/allure-server
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    env:
+      HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+      DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE != '' && vars.DOCKERHUB_IMAGE || format('{0}/allure-server', secrets.DOCKERHUB_USERNAME) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#native-v}"
+          elif [ -n "${INPUT_VERSION}" ]; then
+            VERSION="${INPUT_VERSION}"
+          else
+            VERSION="$(git rev-parse --short HEAD)"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: env.HAS_DOCKERHUB == 'true'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Image names
+        id: names
+        run: |
+          NAMES="${GHCR_IMAGE}"
+          if [ "${HAS_DOCKERHUB}" = "true" ]; then NAMES="${NAMES},docker.io/${DOCKERHUB_IMAGE}"; fi
+          echo "names=${NAMES}" >> "$GITHUB_OUTPUT"
+
+      # Push by digest only; the merge job puts the tags on the multi-architecture manifest.
+      - name: Build and push (${{ matrix.platform }})
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: ./Dockerfile.native
+          platforms: ${{ matrix.platform }}
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.version }}
+            NATIVE_XMX=10g
+          outputs: type=image,"name=${{ steps.names.outputs.names }}",push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=native-${{ matrix.arch }}
+          cache-to: type=gha,scope=native-${{ matrix.arch }},mode=max
+
+      # The same build again, from the cache, to take the binary out for the GitHub Release.
+      - name: Extract the native binary
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: ./Dockerfile.native
+          platforms: ${{ matrix.platform }}
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.version }}
+            NATIVE_XMX=10g
+          outputs: type=local,dest=out
+          cache-from: type=gha,scope=native-${{ matrix.arch }}
+
+      - name: Package the binary and the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist digests
+          tar -C out/app -czf "dist/allure-server-${VERSION}-linux-${{ matrix.arch }}.tar.gz" .
+          sha256sum "dist/allure-server-${VERSION}-linux-${{ matrix.arch }}.tar.gz" | sed 's# dist/# #' \
+            > "dist/allure-server-${VERSION}-linux-${{ matrix.arch }}.tar.gz.sha256"
+          touch "digests/${DIGEST#sha256:}"
+
+      - name: Upload the digest
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: binary-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+  merge:
+    name: Publish the multi-architecture image
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+      DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE != '' && vars.DOCKERHUB_IMAGE || format('{0}/allure-server', secrets.DOCKERHUB_USERNAME) }}
+      VERSION: ${{ needs.build.outputs.version }}
+      LATEST: ${{ github.ref_type == 'tag' || inputs.latest }}
+    steps:
+      - name: Download the digests
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: env.HAS_DOCKERHUB == 'true'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Create and push the manifest lists
+        working-directory: digests
+        run: |
+          publish() {
+            local image="$1"
+            local tags=(-t "${image}:${VERSION}-native")
+            if [ "${LATEST}" = "true" ]; then tags+=(-t "${image}:native"); fi
+            # shellcheck disable=SC2046  # one argument for each digest is intended
+            docker buildx imagetools create "${tags[@]}" $(printf "${image}@sha256:%s " *)
+            docker buildx imagetools inspect "${image}:${VERSION}-native"
+          }
+          publish "${GHCR_IMAGE}"
+          if [ "${HAS_DOCKERHUB}" = "true" ]; then publish "docker.io/${DOCKERHUB_IMAGE}"; fi
+
+      - name: Summary
+        run: |
+          {
+            echo "### Native image ${VERSION}-native"
+            echo "- \`${GHCR_IMAGE}:${VERSION}-native\`"
+            if [ "${HAS_DOCKERHUB}" = "true" ]; then echo "- \`docker.io/${DOCKERHUB_IMAGE}:${VERSION}-native\`"; else echo "- Docker Hub skipped (no DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secret)"; fi
+            if [ "${LATEST}" = "true" ]; then echo "- the \`native\` tag points to this build"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: GitHub Release
+    if: github.ref_type == 'tag'
+    needs: [build, merge]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the binaries
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: binary-*
+          merge-multiple: true
+          path: dist
+
+      - name: Create the release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          name: allure-server ${{ needs.build.outputs.version }} (native)
+          body: |
+            GraalVM native build of allure-server ${{ needs.build.outputs.version }}.
+
+            Image: `ghcr.io/${{ github.repository_owner }}/allure-server:${{ needs.build.outputs.version }}-native` (linux/amd64, linux/arm64).
+
+            The archives hold the native binary and its shared libraries for glibc Linux (built on Oracle Linux 9,
+            tested on Debian trixie). Start with `./allure-server`; data goes to `./allure` under the working folder.
+            Limits of the native build: the `oauth` profile is fixed at build time, and Allure plugins with Java
+            classes or `/ext` jars cannot be added at run time.
+          files: dist/*
+          fail_on_unmatched_files: true
