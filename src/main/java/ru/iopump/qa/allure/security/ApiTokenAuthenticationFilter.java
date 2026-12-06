@@ -8,7 +8,6 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
@@ -48,7 +47,7 @@ public class ApiTokenAuthenticationFilter extends OncePerRequestFilter {
 
     public static final String HEADER_NAME = "X-API-Token";
     public static final String REALM = "api";
-    private static final String WWW_AUTHENTICATE_VALUE = HEADER_NAME + " realm=\"" + REALM + "\"";
+    static final String WWW_AUTHENTICATE_VALUE = HEADER_NAME + " realm=\"" + REALM + "\"";
 
     private final ApiTokenService apiTokenService;
 
@@ -82,7 +81,7 @@ public class ApiTokenAuthenticationFilter extends OncePerRequestFilter {
             .password("N/A")
             .authorities(authorities)
             .build();
-        final var authentication = new UsernamePasswordAuthenticationToken(principal, "N/A", authorities);
+        final var authentication = new ApiTokenAuthentication(principal, "N/A", authorities);
         SecurityContextHolder.getContext().setAuthentication(authentication);
         log.debug("Authenticated '{}' via {} on {}", user.getUsername(), HEADER_NAME, request.getRequestURI());
         filterChain.doFilter(request, response);

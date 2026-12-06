@@ -81,6 +81,9 @@ import static ru.iopump.qa.allure.helper.Util.join;
  * deprecated; operators should migrate to the runtime {@code requireApiAuth} toggle
  * (admin settings UI).
  * Basic auth against the database is always available via {@link DbUserDetailsService}.
+ * <p>
+ * The run API ({@code /api/run/**}) accepts only an API token (USER or ADMIN): {@link RunApiGuardFilter} answers
+ * 401 to every other caller, and a matcher {@code authenticated()} before {@code /api/**} is the second layer.
  */
 @Configuration
 @EnableWebSecurity
@@ -158,6 +161,9 @@ public class SecurityConfiguration {
             // API-token filter runs before the Basic-auth filter so a valid X-API-Token header
             // short-circuits username/password evaluation.
             .addFilterBefore(apiTokenFilter, UsernamePasswordAuthenticationFilter.class)
+            // Run API (/api/run/**): only an API token is accepted, whatever requireApiAuth says (Q3).
+            // The guard is created with new and is not a bean, so it runs only in this chain.
+            .addFilterAfter(new RunApiGuardFilter(), ApiTokenAuthenticationFilter.class)
             // Force-password-change runs AFTER authorization so only the resolved authenticated
             // principal is inspected. Unauthenticated requests are never redirected.
             .addFilterAfter(new ForcePasswordChangeFilter(userRepository), AuthorizationFilter.class)
@@ -195,6 +201,7 @@ public class SecurityConfiguration {
                     // otherwise the later anyRequest() rule would never apply to them and they
                     // would stay anonymously open, re-opening the very gap this flag closes.
                     it.requestMatchers("/allure/**").authenticated()
+                        .requestMatchers("/api/run/**").authenticated()
                         .requestMatchers("/api/**").authenticated()
                         .requestMatchers("/app/signin").authenticated()
                         .anyRequest().authenticated();
@@ -207,6 +214,9 @@ public class SecurityConfiguration {
                     // silently escape the gate (H2).
                     it.requestMatchers(reportContentPatterns.toArray(String[]::new))
                             .access(apiAuthorizationManager)
+                        // Second layer of the run API rule (the first layer is RunApiGuardFilter).
+                        // It must stay before /api/**: the rules are first-match-wins.
+                        .requestMatchers("/api/run/**").authenticated()
                         .requestMatchers("/api/**").access(apiAuthorizationManager)
                         .requestMatchers("/app/signin").authenticated();
                     // Mutations additionally require an authenticated, non-guest principal:

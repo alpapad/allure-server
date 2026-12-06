@@ -10,12 +10,13 @@ import ru.iopump.qa.allure.properties.AllureProperties;
 import ru.iopump.qa.allure.properties.AppSecurityProperties;
 import ru.iopump.qa.allure.properties.BasicProperties;
 import ru.iopump.qa.allure.properties.CleanUpProperties;
+import ru.iopump.qa.allure.properties.RunProperties;
 import ru.iopump.qa.allure.properties.TmsProperties;
 
 @SpringBootApplication(exclude = {SecurityAutoConfiguration.class, ErrorMvcAutoConfiguration.class})
 @EnableTransactionManagement
 @EnableConfigurationProperties({AllureProperties.class, CleanUpProperties.class, BasicProperties.class,
-    TmsProperties.class, AppSecurityProperties.class})
+    TmsProperties.class, AppSecurityProperties.class, RunProperties.class})
 public class Application {
 
     public static void main(String[] args) {

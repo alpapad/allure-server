@@ -1,5 +1,6 @@
 package ru.iopump.qa.allure.controller;
 
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -7,12 +8,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import ru.iopump.qa.allure.service.RunStorageFullException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -87,6 +94,31 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        final String detail = "Parameter '" + ex.getName() + "' has an invalid value";
+        log.warn("400 {} {} - type mismatch of '{}'", request.getMethod(), request.getRequestURI(), ex.getName());
+        return buildProblem(HttpStatus.BAD_REQUEST, TITLE_BAD_REQUEST, detail, request);
+    }
+
+    @ExceptionHandler({MissingServletRequestPartException.class, MissingServletRequestParameterException.class})
+    public ProblemDetail handleMissingInput(Exception ex, HttpServletRequest request) {
+        log.warn("400 {} {} - missing input: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return buildProblem(HttpStatus.BAD_REQUEST, TITLE_BAD_REQUEST, "A required request part or parameter is missing",
+            request);
+    }
+
+    /**
+     * The disk or a storage limit has no room. The detail is generic: no path and no free-space number reach the
+     * client. The details are in the log.
+     */
+    @ExceptionHandler(RunStorageFullException.class)
+    public ProblemDetail handleRunStorageFull(RunStorageFullException ex, HttpServletRequest request) {
+        log.warn("507 {} {} - run storage is full: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return buildProblem(HttpStatus.INSUFFICIENT_STORAGE, "Insufficient Storage",
+            "The server has no room for the files", request);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest request) {
         final String message = ex.getMessage() == null ? "Illegal argument" : ex.getMessage();
@@ -121,6 +153,28 @@ public class GlobalExceptionHandler {
             log.warn("{} {} {} - error response: {}", statusCode.value(), request.getMethod(), request.getRequestURI(), detail);
         }
         return problem;
+    }
+
+    /**
+     * Errors of the Spring MVC layer that carry their own status: 415, 405, 404, 406 and a missing header. They keep
+     * their status and their headers (for example {@code Allow}). A servlet exception without a status is a 500.
+     */
+    @ExceptionHandler(ServletException.class)
+    public ResponseEntity<ProblemDetail> handleServletException(ServletException ex, HttpServletRequest request) {
+        if (!(ex instanceof ErrorResponse errorResponse)) {
+            return ResponseEntity.internalServerError().body(handleUnexpected(ex, request));
+        }
+        final HttpStatusCode statusCode = errorResponse.getStatusCode();
+        final HttpStatus resolved = HttpStatus.resolve(statusCode.value());
+        final String title = resolved == null ? statusCode.toString() : resolved.getReasonPhrase();
+        final String detail = errorResponse.getBody().getDetail() == null ? title : errorResponse.getBody().getDetail();
+        final ProblemDetail problem = buildProblem(statusCode, title, detail, request);
+        if (statusCode.is5xxServerError()) {
+            log.error("{} {} {} - {}", statusCode.value(), request.getMethod(), request.getRequestURI(), detail, ex);
+        } else {
+            log.warn("{} {} {} - {}", statusCode.value(), request.getMethod(), request.getRequestURI(), detail);
+        }
+        return ResponseEntity.status(statusCode).headers(errorResponse.getHeaders()).body(problem);
     }
 
     @ExceptionHandler(Exception.class)

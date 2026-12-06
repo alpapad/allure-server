@@ -19,10 +19,11 @@ final class MigrationChecks {
 
     private static final String[] FILES = {
         "/db/migration/V20261206_1610__baseline.sql",
-        "/db/migration/V20261206_1740__history.sql"
+        "/db/migration/V20261206_1740__history.sql",
+        "/db/migration/V20261206_1852__run.sql"
     };
     private static final String[] TABLES = {"report_entity", "app_user", "app_api_token", "app_system_settings",
-        "report_build", "report_build_category", "test_history", "test_history_stat"};
+        "report_build", "report_build_category", "test_history", "test_history_stat", "app_run"};
 
     private MigrationChecks() {
     }
@@ -66,13 +67,28 @@ final class MigrationChecks {
             statement.execute(String.format(build, "11"));
             assertThatThrownBy(() -> statement.execute(String.format(build, "12"))).isInstanceOf(SQLException.class);
             statement.execute("DELETE FROM report_build WHERE path = 'rerun-path'");
+            // The run table works after a second run: the unique key (path, external_id) rejects a duplicate and
+            // the defaults of the counters are 0.
+            final String run = "INSERT INTO app_run (id, path, external_id, status, created_by, created_at, updated_at) "
+                + "VALUES (CAST('00000000-0000-0000-0000-0000000000%s' AS uuid), 'rerun/path', 'rerun-ext', 'OPEN', "
+                + "'rerun', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
+            statement.execute(String.format(run, "21"));
+            assertThatThrownBy(() -> statement.execute(String.format(run, "22"))).isInstanceOf(SQLException.class);
+            try (ResultSet rs = statement.executeQuery("SELECT file_count, done_batches, live_enabled FROM app_run "
+                + "WHERE path = 'rerun/path'")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getLong(1)).isZero();
+                assertThat(rs.getInt(2)).isZero();
+                assertThat(rs.getBoolean(3)).isFalse();
+            }
+            statement.execute("DELETE FROM app_run WHERE path = 'rerun/path'");
             // The unique constraint of the user name is back and still rejects a duplicate.
             assertThatThrownBy(() -> statement.execute(
                 "INSERT INTO app_user (id, username, display_name, role, created_at) VALUES ("
                     + "CAST('00000000-0000-0000-0000-000000000003' AS uuid), 'rerun-user', 'Other', 'ADMIN', CURRENT_TIMESTAMP)"))
                 .isInstanceOf(SQLException.class);
         }
-        assertThat(Arrays.asList(TABLES)).hasSize(8);
+        assertThat(Arrays.asList(TABLES)).hasSize(9);
     }
 
     private static void assertRowExists(Statement statement, String table, String id) throws SQLException {

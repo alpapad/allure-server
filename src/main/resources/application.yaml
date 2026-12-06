@@ -6,7 +6,15 @@ spring:
   servlet:
     multipart.max-file-size: 100MB
     multipart.max-request-size: 100MB
+    # The multipart location is not set here. RunMultipartConfiguration sets it to the absolute path of
+    # allure.run.tmp-dir at start (a relative path would be resolved against the servlet temp folder).
   mvc:
+    # FormContentFilter is off: it reads the body of a PUT with the type application/x-www-form-urlencoded as
+    # form parameters, and the raw body of PUT /api/run/{id}/files/{name} would be empty. No page of the UI sends
+    # a PUT or PATCH form body (htmx DELETE sends its values in the URL).
+    formcontent:
+      filter:
+        enabled: false
     # Enable HiddenHttpMethodFilter so HTML <form method="post"> with hidden
     # field _method=delete/put is routed to @DeleteMapping / @PutMapping handlers.
     # Required by /app/reports confirm-delete dialog (server-rendered UI).
@@ -133,6 +141,17 @@ allure:
       - path: "manual_uploaded"
         ageDays: 30
   server-base-url:
+  # Run API (W07). Many clients push result files into one run.
+  run:
+    dir: allure/runs/           # one sub folder for each run, with the zip segments
+    tmp-dir: allure/tmp/        # temporary copies of a push (also the multipart location)
+    max-file-bytes: 104857600   # largest file of a push (100 MB)
+    max-files: 500000           # largest number of different names in one run
+    max-bytes: 21474836480      # largest number of stored bytes in one run (20 GiB)
+    max-open-runs: 20           # runs with the status OPEN or COMPLETING
+    max-total-bytes: 0          # stored bytes of all open runs together; 0 = no limit
+    min-free-bytes: 1073741824  # free disk space that must stay after a write (1 GiB)
+    max-segments: 20000         # pushes of one run; W08 removes this limit when it adds the compaction
 logging:
   level:
     root: INFO

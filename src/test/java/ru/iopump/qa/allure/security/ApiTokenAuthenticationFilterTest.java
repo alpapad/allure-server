@@ -63,6 +63,9 @@ class ApiTokenAuthenticationFilterTest {
 
         // THEN — SecurityContext authenticated, chain invoked, no 401 written
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        assertThat(authentication)
+            .as("a token login must be an ApiTokenAuthentication so that RunApiGuardFilter can tell it from Basic")
+            .isInstanceOf(ApiTokenAuthentication.class);
         assertThat(authentication.isAuthenticated())
             .as("a valid X-API-Token must populate the SecurityContext with an authenticated token")
             .isTrue();
