@@ -139,7 +139,8 @@ public class AllureReportController {
         );
     }
 
-    @Operation(summary = "Clear all history reports")
+    @Operation(summary = "Clear all history reports",
+        description = "Deletes the trend and test history rows of all paths, and the inactive reports. The active reports stay.")
     @DeleteMapping("/history")
     @CacheEvict(value = CACHE, allEntries = true)
     public Collection<ReportResponse> deleteAllHistory() {

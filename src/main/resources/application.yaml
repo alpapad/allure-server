@@ -29,6 +29,10 @@ spring:
     database: H2
     show-sql: false
     hibernate.ddl-auto: validate
+    properties:
+      # Batch inserts. This helps the category and statistic rows. The inserts of test_history use an identity key,
+      # and Hibernate cannot batch them.
+      hibernate.jdbc.batch_size: 50
   flyway:
     # A migration with an older timestamp that is merged later still runs.
     out-of-order: true
@@ -114,6 +118,10 @@ allure:
     dir: allure/reports/
     path: reports/
     history-level: 20
+  history:
+    # Builds kept for each path in the history tables. The display depth of the trend and of the test
+    # history is fixed at 20 by the generator (it can be set after the generator change).
+    keep-builds: 50
   support-old-format: false
   date-format: "yy/MM/dd HH:mm:ss"
   clean:

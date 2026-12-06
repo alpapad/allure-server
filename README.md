@@ -520,6 +520,7 @@ Defaults are the ones shipped in `src/main/resources/application.yaml`.
 | `allure.reports.dir` | `ALLURE_REPORTS_DIR` | string | `allure/reports/` | Directory holding generated reports |
 | `allure.reports.path` | `ALLURE_REPORTS_PATH` | string | `reports/` | URL path segment reports are served under |
 | `allure.reports.history-level` | `ALLURE_REPORTS_HISTORY_LEVEL` | int | `20` | Number of previous runs kept in report history |
+| `allure.history.keep-builds` | `ALLURE_HISTORY_KEEP_BUILDS` | int | `50` | Builds kept for each `path` in the history of the database (trend and test history). The report shows the last 20 |
 | `allure.date-format` | `ALLURE_DATE_FORMAT` | string | `yy/MM/dd HH:mm:ss` | Timestamp format in listings and the Web UI |
 | `allure.server-base-url` | `ALLURE_SERVER_BASE_URL` | string | empty | Absolute base URL used in generated links. Set it when the server sits behind a proxy. Keep the trailing `/`. Empty = infer from the request |
 | `allure.title` | `ALLURE_TITLE` | string | `BrewCode \| Allure Report` | Page/browser title |

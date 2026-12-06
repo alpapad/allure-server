@@ -3,7 +3,6 @@ package ru.iopump.qa.allure.service;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectWriter;
 import com.google.common.base.Preconditions;
-import com.google.common.collect.ImmutableList;
 import io.qameta.allure.entity.ExecutorInfo;
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
@@ -17,7 +16,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import ru.iopump.qa.allure.config.BrandingService;
 import ru.iopump.qa.allure.entity.ReportEntity;
@@ -33,11 +35,16 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
 
 import static java.util.Optional.ofNullable;
 import static org.apache.commons.io.FileUtils.deleteQuietly;
@@ -59,6 +66,11 @@ public class JpaReportService {
     private final JpaReportRepository repository;
     private final ResultService resultService;
     private final BrandingService branding;
+    private final HistoryService history;
+    private final TransactionTemplate transaction;
+
+    /** One lock for each path (one server instance). It serializes the final generations of a path. */
+    private final ConcurrentHashMap<String, ReentrantLock> pathLocks = new ConcurrentHashMap<>();
 
     private final AtomicBoolean init = new AtomicBoolean();
 
@@ -68,7 +80,9 @@ public class JpaReportService {
                             AllureReportGenerator reportGenerator,
                             ServeRedirectHelper redirection,
                             ResultService resultService,
-                            BrandingService branding
+                            BrandingService branding,
+                            HistoryService history,
+                            PlatformTransactionManager transactionManager
     ) {
         this.reportsDir = cfg.reports().dirPath();
         this.cfg = cfg;
@@ -78,6 +92,8 @@ public class JpaReportService {
         this.redirection = redirection;
         this.resultService = resultService;
         this.branding = branding;
+        this.history = history;
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
     @PostConstruct
@@ -87,15 +103,20 @@ public class JpaReportService {
         );
     }
 
+    /**
+     * Deletes all history rows (trend and test history) of all paths, and the inactive reports with their
+     * folders. The folders of the active reports stay.
+     *
+     * @return the deleted inactive reports
+     */
+    // Limit (single instance, best effort): this method takes no path lock. A generation that runs at the same
+    // time can commit its history rows just after the delete. Those rows stay until the next call.
     public Collection<ReportEntity> clearAllHistory() {
-        final Collection<ReportEntity> entitiesActive = repository.findByActiveTrue();
+        history.deleteAll();
+
         final Collection<ReportEntity> entitiesInactive = repository.deleteByActiveFalse();
 
-        // delete active history
-        entitiesActive
-            .forEach(e -> deleteQuietly(reportsDir.resolve(e.getUuid().toString()).resolve("history").toFile()));
-
-        // delete active history
+        // delete the folders of the inactive reports
         entitiesInactive
             .forEach(e -> deleteQuietly(reportsDir.resolve(e.getUuid().toString()).toFile()));
 
@@ -197,11 +218,14 @@ public class JpaReportService {
         var safeExecutorInfo = addExecutionInfo(
             destination,
             executorInfo,
-            baseUrl + str(reportsDir.resolve(uuid.toString())) + "/index.html",
+            indexUrl(baseUrl, uuid),
             uuid
         );
 
         log.info("Report '{}' loaded", destination);
+
+        // An uploaded report writes no history rows (decision of the user, W03). It is shown as it is.
+        // Only a generation of the server makes history.
 
         // New report entity
         final ReportEntity newEntity = ReportEntity.builder()
@@ -237,6 +261,15 @@ public class JpaReportService {
         return newEntity;
     }
 
+    /**
+     * Generates a report. This is a FINAL generation: it always writes history. W09 adds the live flag that
+     * skips the save.
+     *
+     * <p>The method does not run in a transaction. The save of the report and of its history has its own
+     * transaction, and it ends before the lock of the path is released. So the next generation of the path
+     * reads the committed history.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ReportEntity generate(@NonNull String reportPath,
                                  @NonNull List<Path> resultDirs,
                                  boolean clearResults,
@@ -247,45 +280,66 @@ public class JpaReportService {
         Preconditions.checkArgument(!resultDirs.isEmpty());
         resultDirs.forEach(i -> Preconditions.checkArgument(Files.exists(i), "Result '%s' doesn't exist", i));
 
+        final ReentrantLock lock = pathLocks.computeIfAbsent(reportPath, key -> new ReentrantLock());
+        lock.lock();
+        try {
+            return generateLocked(reportPath, resultDirs, clearResults, executorInfo, baseUrl);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private ReportEntity generateLocked(String reportPath,
+                                        List<Path> resultDirs,
+                                        boolean clearResults,
+                                        @Nullable ExecutorInfo executorInfo,
+                                        String baseUrl
+    ) throws IOException {
         // New report destination and entity
         final UUID uuid = UUID.randomUUID();
 
         // Find prev report if present
-        final Optional<ReportEntity> prevEntity = repository.findByPathOrderByCreatedDateTimeDesc(reportPath)
-            .stream()
-            .findFirst();
+        final Collection<ReportEntity> pathReports = repository.findByPathOrderByCreatedDateTimeDesc(reportPath);
+        final Optional<ReportEntity> prevEntity = pathReports.stream().findFirst();
 
         // New uuid directory
         final Path destination = reportsDir.resolve(uuid.toString());
-
-        // Copy history from prev report
-        final Optional<Path> historyO = prevEntity
-            .flatMap(e -> copyHistory(reportsDir.resolve(e.getUuid().toString()), uuid.toString()))
-            .or(Optional::empty);
 
         // Add CI executor information
         var safeExecutorInfo = addExecutionInfo(
             resultDirs.get(0),
             executorInfo,
-            baseUrl + str(reportsDir.resolve(uuid.toString())) + "/index.html",
+            indexUrl(baseUrl, uuid),
             uuid
         );
 
         var reportUrl = join(baseUrl, cfg.reports().dir(), uuid.toString()) + "/";
+        final Set<UUID> alive = pathReports.stream().map(ReportEntity::getUuid).collect(Collectors.toSet());
+        final GeneratedHistory generated;
+        Optional<Path> snapshot = Optional.empty();
         try {
-            // Add history to results if exists
-            final List<Path> resultDirsToGenerate = historyO
-                .map(history -> (List<Path>) ImmutableList.<Path>builder().addAll(resultDirs).add(history).build())
-                .orElse(resultDirs);
+            // The history of the path comes from the database. A report that is gone has no link.
+            snapshot = history.writeSnapshot(
+                reportPath,
+                id -> alive.contains(id) ? indexUrl(baseUrl, id) : null,
+                reportsDir.resolve("history").resolve(uuid.toString())
+            );
+
+            // Add the history to the results if it exists
+            final List<Path> resultDirsToGenerate = new ArrayList<>(resultDirs);
+            snapshot.ifPresent(resultDirsToGenerate::add);
 
             // Generate new report with history
             reportGenerator.generate(destination, resultDirsToGenerate, reportUrl);
 
             log.info("Report '{}' generated according to results '{}'", destination, resultDirsToGenerate);
+
+            // The history that the generator computed. A missing file fails the generation.
+            generated = history.readGenerated(destination);
         } finally {
 
             // Delete tmp history
-            historyO.ifPresent(h -> deleteQuietly(h.toFile()));
+            snapshot.ifPresent(h -> deleteQuietly(h.toFile()));
             if (clearResults) {
                 resultDirs.forEach(r -> deleteQuietly(r.toFile()));
             }
@@ -312,15 +366,31 @@ public class JpaReportService {
             )
             .build();
 
-        // Add request mapping
+        // Persist: the report and its history in one transaction
+        try {
+            transaction.executeWithoutResult(status -> {
+                repository.saveAndFlush(newEntity);
+                history.saveFinalBuild(newEntity, generated, safeExecutorInfo);
+
+                // Disable prev report
+                prevEntity.flatMap(e -> repository.findOneByUuid(e.getUuid())).ifPresent(e -> e.setActive(false));
+            });
+        } catch (RuntimeException e) {
+            // Nothing is committed, so the new folder is an orphan. The old reports and the mapping stay as they were.
+            deleteQuietly(destination.toFile());
+            throw e;
+        }
+
+        // After the commit: the mapping and the retention of the old reports
         redirection.mapRequestTo(newEntity.getPath(), reportsDir.resolve(uuid.toString()).toString());
-
-        // Persist
+        final long levelBefore = newEntity.getLevel();
         handleMaxHistory(newEntity);
-        repository.saveAndFlush(newEntity);
-
-        // Disable prev report
-        prevEntity.ifPresent(e -> e.setActive(false));
+        if (newEntity.getLevel() != levelBefore) {
+            repository.findOneByUuid(uuid).ifPresent(e -> {
+                e.setLevel(newEntity.getLevel());
+                repository.save(e);
+            });
+        }
 
         return newEntity;
     }
@@ -333,7 +403,9 @@ public class JpaReportService {
 
         if (created.getLevel() >= max) { // Check reports count in history
             // Get all sorted reports
-            var allReports = repository.findByPathOrderByCreatedDateTimeDesc(created.getPath());
+            var allReports = repository.findByPathOrderByCreatedDateTimeDesc(created.getPath()).stream()
+                .filter(e -> !e.getUuid().equals(created.getUuid()))
+                .toList();
 
             // If size more than max history
             if (allReports.size() >= max) {
@@ -356,22 +428,9 @@ public class JpaReportService {
         }
     }
 
-    @SneakyThrows
-    private Optional<Path> copyHistory(Path reportPath, String prevReportWithHistoryUuid) {
-        // History dir in report dir
-        final Path sourceHistory = reportPath.resolve("history");
-
-        // If History dir exists
-        if (Files.exists(sourceHistory) && Files.isDirectory(sourceHistory)) {
-            // Create tmp history dir
-            final Path tmpHistory = reportsDir.resolve("history").resolve(prevReportWithHistoryUuid);
-            FileUtils.moveDirectoryToDirectory(sourceHistory.toFile(), tmpHistory.toFile(), true);
-            log.info("Report '{}' history is '{}'", reportPath, tmpHistory);
-            return Optional.of(tmpHistory);
-        } else {
-            // Or nothing
-            return Optional.empty();
-        }
+    /** The URL of {@code index.html} of a report. The same string is in the {@code executor.json}. */
+    private String indexUrl(String baseUrl, UUID uuid) {
+        return baseUrl + str(reportsDir.resolve(uuid.toString())) + "/index.html";
     }
 
     @NotNull

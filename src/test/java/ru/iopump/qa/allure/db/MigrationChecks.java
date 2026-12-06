@@ -17,8 +17,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** Checks that a second run of the migrations changes nothing. */
 final class MigrationChecks {
 
-    private static final String BASELINE = "/db/migration/V20261206_1610__baseline.sql";
-    private static final String[] TABLES = {"report_entity", "app_user", "app_api_token", "app_system_settings"};
+    private static final String[] FILES = {
+        "/db/migration/V20261206_1610__baseline.sql",
+        "/db/migration/V20261206_1740__history.sql"
+    };
+    private static final String[] TABLES = {"report_entity", "app_user", "app_api_token", "app_system_settings",
+        "report_build", "report_build_category", "test_history", "test_history_stat"};
 
     private MigrationChecks() {
     }
@@ -28,13 +32,16 @@ final class MigrationChecks {
         assertThat(flyway.migrate().migrationsExecuted).isZero();
     }
 
-    /** The baseline SQL runs again by hand on the same database: no error, the tables still work. */
+    /** The SQL of all migrations runs again by hand on the same database: no error, the tables still work. */
     static void assertBaselineSqlRunsAgain(Connection connection) throws IOException, SQLException {
-        String sql;
-        try (InputStream in = MigrationChecks.class.getResourceAsStream(BASELINE)) {
-            assertThat(in).isNotNull();
-            sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        final StringBuilder all = new StringBuilder();
+        for (String file : FILES) {
+            try (InputStream in = MigrationChecks.class.getResourceAsStream(file)) {
+                assertThat(in).as(file).isNotNull();
+                all.append(new String(in.readAllBytes(), StandardCharsets.UTF_8)).append('\n');
+            }
         }
+        final String sql = all.toString();
         try (Statement statement = connection.createStatement()) {
             statement.execute("INSERT INTO app_user (id, username, display_name, role, created_at) VALUES ("
                 + "CAST('00000000-0000-0000-0000-000000000001' AS uuid), 'rerun-user', 'Rerun', 'ADMIN', CURRENT_TIMESTAMP)");
@@ -53,13 +60,19 @@ final class MigrationChecks {
             for (String table : TABLES) {
                 assertThat(count(statement, table)).isGreaterThanOrEqualTo(0);
             }
+            // The history tables work after a second run: the unique key of a build still rejects a duplicate.
+            final String build = "INSERT INTO report_build (report_uuid, path, build_order, created_at) VALUES ("
+                + "CAST('00000000-0000-0000-0000-0000000000%s' AS uuid), 'rerun-path', 1, CURRENT_TIMESTAMP)";
+            statement.execute(String.format(build, "11"));
+            assertThatThrownBy(() -> statement.execute(String.format(build, "12"))).isInstanceOf(SQLException.class);
+            statement.execute("DELETE FROM report_build WHERE path = 'rerun-path'");
             // The unique constraint of the user name is back and still rejects a duplicate.
             assertThatThrownBy(() -> statement.execute(
                 "INSERT INTO app_user (id, username, display_name, role, created_at) VALUES ("
                     + "CAST('00000000-0000-0000-0000-000000000003' AS uuid), 'rerun-user', 'Other', 'ADMIN', CURRENT_TIMESTAMP)"))
                 .isInstanceOf(SQLException.class);
         }
-        assertThat(Arrays.asList(TABLES)).hasSize(4);
+        assertThat(Arrays.asList(TABLES)).hasSize(8);
     }
 
     private static void assertRowExists(Statement statement, String table, String id) throws SQLException {
