@@ -177,4 +177,33 @@ public interface RunRepository extends JpaRepository<RunEntity, UUID> {
     @Query(nativeQuery = true, value = "DELETE FROM app_run WHERE id = :id "
         + "AND status IN ('COMPLETED','ABORTED','EXPIRED') AND updated_at < :limit")
     int deleteRow(@Param("id") UUID id, @Param("limit") Instant limit);
+
+    /**
+     * Publishes a live version: the pointer, the render time and the result count. It changes a row only when the
+     * run is OPEN and the version is higher than the pointer. It never changes {@code updated_at} (the idle
+     * reference of the run), and it uses no SQL time function.
+     *
+     * @return 1 when the version is published, 0 when the run is not OPEN or the pointer is not lower
+     */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE app_run SET live_version = :version, live_rendered_at = :renderedAt, "
+        + "live_attempted_at = :renderedAt, live_render_ms = :renderMs, live_results = :results, "
+        + "live_viewed_at = :viewedAt "
+        + "WHERE id = :id AND status = 'OPEN' AND live_version < :version")
+    int publishLive(@Param("id") UUID id, @Param("version") int version, @Param("renderedAt") Instant renderedAt,
+                    @Param("renderMs") long renderMs, @Param("results") long results,
+                    @Param("viewedAt") Instant viewedAt);
+
+    /**
+     * Records a failed live render: it moves only the attempt time and the render duration, so the failed render
+     * counts for the interval. It never changes {@code live_rendered_at} (the run stays dirty and a later look
+     * renders it again), {@code updated_at} or the pointer.
+     */
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(nativeQuery = true, value = "UPDATE app_run SET live_attempted_at = :attemptedAt, live_render_ms = :renderMs "
+        + "WHERE id = :id AND status = 'OPEN'")
+    int touchLiveAttempt(@Param("id") UUID id, @Param("attemptedAt") Instant attemptedAt,
+                         @Param("renderMs") long renderMs);
 }

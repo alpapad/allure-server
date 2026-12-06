@@ -526,7 +526,8 @@ class RunCompletionTest {
         assertThat(stored.getResultCount()).isEqualTo(2);
 
         final RunCompletionService restartedCompletion = new RunCompletionService(runs, restarted, reportService,
-            reports, cacheManager, mapper, properties, clock, executor);
+            reports, cacheManager, mapper, properties, clock, executor,
+            org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class));
         restartedCompletion.requestCompletion(run.getId(), true);
         restartedCompletion.awaitCompletion(run.getId(), 60);
         final RunEntity done = service.get(run.getId());
@@ -749,7 +750,8 @@ class RunCompletionTest {
             throw new java.util.concurrent.RejectedExecutionException("full");
         }).when(full).execute(any());
         final RunCompletionService rejecting = new RunCompletionService(runs, store, reportService, reports,
-            cacheManager, mapper, properties, clock, full);
+            cacheManager, mapper, properties, clock, full,
+            org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class));
 
         rejecting.recoverOnStartup();
 

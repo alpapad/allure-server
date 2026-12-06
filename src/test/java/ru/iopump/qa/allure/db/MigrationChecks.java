@@ -21,7 +21,9 @@ final class MigrationChecks {
         "/db/migration/V20261206_1610__baseline.sql",
         "/db/migration/V20261206_1740__history.sql",
         "/db/migration/V20261206_1852__run.sql",
-        "/db/migration/V20261206_1921__run_batch.sql"
+        "/db/migration/V20261206_1921__run_batch.sql",
+        "/db/migration/V20261206_2001__run_live_results.sql",
+        "/db/migration/V20261206_2018__run_live_attempt.sql"
     };
     private static final String[] TABLES = {"report_entity", "app_user", "app_api_token", "app_system_settings",
         "report_build", "report_build_category", "test_history", "test_history_stat", "app_run", "app_run_batch"};
@@ -75,12 +77,15 @@ final class MigrationChecks {
                 + "'rerun', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
             statement.execute(String.format(run, "21"));
             assertThatThrownBy(() -> statement.execute(String.format(run, "22"))).isInstanceOf(SQLException.class);
-            try (ResultSet rs = statement.executeQuery("SELECT file_count, done_batches, live_enabled FROM app_run "
-                + "WHERE path = 'rerun/path'")) {
+            try (ResultSet rs = statement.executeQuery("SELECT file_count, done_batches, live_enabled, live_results, "
+                + "live_attempted_at "
+                + "FROM app_run WHERE path = 'rerun/path'")) {
                 assertThat(rs.next()).isTrue();
                 assertThat(rs.getLong(1)).isZero();
                 assertThat(rs.getInt(2)).isZero();
                 assertThat(rs.getBoolean(3)).isFalse();
+                assertThat(rs.getLong(4)).as("live_results defaults to 0").isZero();
+                assertThat(rs.getTimestamp(5)).as("live_attempted_at is null").isNull();
             }
             statement.execute("DELETE FROM app_run WHERE path = 'rerun/path'");
             // The batch table works after a second run: the key (run_id, batch_id) rejects a duplicate and the

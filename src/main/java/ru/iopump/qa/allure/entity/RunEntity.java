@@ -76,11 +76,19 @@ public class RunEntity {
     @Column(name = "live_rendered_at")
     private Instant liveRenderedAt;
 
+    /** The start of the last live render that did not publish. */
+    @Column(name = "live_attempted_at")
+    private Instant liveAttemptedAt;
+
     @Column(name = "live_viewed_at")
     private Instant liveViewedAt;
 
     @Column(name = "live_render_ms", nullable = false)
     private long liveRenderMs;
+
+    /** Number of result files in the published live version. */
+    @Column(name = "live_results", nullable = false)
+    private long liveResults;
 
     @Column(name = "base_url", length = 512)
     private String baseUrl;

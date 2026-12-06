@@ -60,4 +60,50 @@ public class RunProperties {
     private int rowRetentionDays = 90;
     /** Time between two retention sweeps, in minutes. */
     private int retentionIntervalMinutes = 60;
+
+    /** Settings of the live render of an open run ({@code allure.run.live.*}). */
+    private Live live = new Live();
+
+    /**
+     * Settings of the live render. A render starts only when a viewer asks (or in the keep-warm mode), so an
+     * unseen run costs nothing. All values must be 1 or more.
+     */
+    @Getter
+    @Setter
+    @ToString
+    public static class Live {
+        /** The shortest time between the starts of two renders of one run, in seconds. */
+        private int minIntervalSeconds = 30;
+        /** The interval is at least this number times the time of the last render. */
+        private int adaptiveFactor = 3;
+        /** A viewer counts as present for this time after the last look, in seconds. */
+        private int viewerWindowSeconds = 120;
+        /** Largest number of live renders at the same time, over all runs. */
+        private int maxConcurrent = 1;
+        /** When true, the server renders a viewed run again also when nobody asks. Off by default. */
+        private boolean keepWarm = false;
+        /** The keep-warm mode renders a run for this time after the last look, in minutes. */
+        private int keepWarmWindowMinutes = 5;
+        /** Time between two keep-warm checks, in seconds. */
+        private int keepWarmIntervalSeconds = 30;
+        /** Number of live versions that stay on the disk for each run. */
+        private int keepVersions = 2;
+
+        /** Fails with a clear message when a value is not valid. */
+        public void validate() {
+            require("min-interval-seconds", minIntervalSeconds);
+            require("adaptive-factor", adaptiveFactor);
+            require("viewer-window-seconds", viewerWindowSeconds);
+            require("max-concurrent", maxConcurrent);
+            require("keep-warm-window-minutes", keepWarmWindowMinutes);
+            require("keep-warm-interval-seconds", keepWarmIntervalSeconds);
+            require("keep-versions", keepVersions);
+        }
+
+        private static void require(String name, int value) {
+            if (value < 1) {
+                throw new IllegalArgumentException("allure.run.live." + name + " must be 1 or more, but it is " + value);
+            }
+        }
+    }
 }

@@ -7,6 +7,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -14,7 +15,6 @@ import ru.iopump.qa.allure.controller.AllureReportController;
 import ru.iopump.qa.allure.entity.ReportEntity;
 import ru.iopump.qa.allure.entity.RunEntity;
 import ru.iopump.qa.allure.entity.RunStatus;
-import ru.iopump.qa.allure.model.RunOpenRequest;
 import ru.iopump.qa.allure.properties.RunProperties;
 import ru.iopump.qa.allure.repo.JpaReportRepository;
 import ru.iopump.qa.allure.repo.RunRepository;
@@ -73,6 +73,7 @@ public class RunCompletionService {
     private final RunProperties properties;
     private final Clock clock;
     private final ExecutorService executor;
+    private final ObjectProvider<LiveVersionStore> liveVersions;
 
     /** The lock of a run with the number of work items that use it (queued or running). */
     private static final class RunLock {
@@ -87,7 +88,8 @@ public class RunCompletionService {
     public RunCompletionService(RunRepository runs, RunFileStore store, JpaReportService reportService,
                                 JpaReportRepository reports, CacheManager cacheManager, ObjectMapper objectMapper,
                                 RunProperties properties, Clock clock,
-                                @Qualifier("runCompletionExecutor") ExecutorService executor) {
+                                @Qualifier("runCompletionExecutor") ExecutorService executor,
+                                ObjectProvider<LiveVersionStore> liveVersions) {
         this.runs = runs;
         this.store = store;
         this.reportService = reportService;
@@ -97,6 +99,7 @@ public class RunCompletionService {
         this.properties = properties;
         this.clock = clock;
         this.executor = executor;
+        this.liveVersions = liveVersions;
     }
 
     ///// REQUEST /////
@@ -402,6 +405,18 @@ public class RunCompletionService {
             }
         } else {
             store.unload(runId);
+            deleteLiveVersions(runId);
+        }
+    }
+
+    /** After the COMPLETED commit the live zips are not needed. Best effort: a failure is logged and ignored. */
+    private void deleteLiveVersions(UUID runId) {
+        try {
+            if (runs.findStatusById(runId).orElse(null) == RunStatus.COMPLETED) {
+                liveVersions.getObject().deleteAll(runId);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Run {}: the live versions cannot be deleted: {}", runId, e.toString());
         }
     }
 
@@ -425,28 +440,7 @@ public class RunCompletionService {
     }
 
     private ExecutorInfo executorInfo(RunEntity run, boolean incomplete) {
-        final ExecutorInfo info = new ExecutorInfo();
-        if (run.getExecutorInfo() != null && !run.getExecutorInfo().isBlank()) {
-            try {
-                final RunOpenRequest.ExecutorInfo stored =
-                    objectMapper.readValue(run.getExecutorInfo(), RunOpenRequest.ExecutorInfo.class);
-                info.setName(stored.getName());
-                info.setType(stored.getType());
-                info.setBuildName(stored.getBuildName());
-                info.setBuildUrl(stored.getBuildUrl());
-                info.setReportName(stored.getReportName());
-            } catch (RuntimeException e) {
-                log.warn("Run {}: the stored executor info cannot be read and is ignored: {}", run.getId(),
-                    e.toString());
-            }
-        }
-        if (incomplete) {
-            final String base = info.getReportName() == null || info.getReportName().isBlank()
-                ? run.getPath() + " #" + run.getExternalId()
-                : info.getReportName();
-            info.setReportName(base + INCOMPLETE_MARK);
-        }
-        return info;
+        return RunExecutorInfos.toExecutorInfo(run, objectMapper, incomplete);
     }
 
     private void ensureDiskSpace(long needed) throws IOException {

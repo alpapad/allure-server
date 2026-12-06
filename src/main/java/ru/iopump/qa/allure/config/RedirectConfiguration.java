@@ -7,13 +7,17 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
+import org.springframework.http.CacheControl;
 import org.springframework.web.filter.UrlHandlerFilter;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import ru.iopump.qa.allure.properties.AllureProperties;
+import ru.iopump.qa.allure.service.LiveVersionStore;
 import ru.iopump.qa.allure.service.ReportStore;
 import ru.iopump.qa.allure.service.ZipEntryResource;
+
+import java.util.concurrent.TimeUnit;
 
 import static ru.iopump.qa.allure.helper.Util.join;
 
@@ -24,13 +28,16 @@ public class RedirectConfiguration implements WebMvcConfigurer {
     private final String swaggerPath;
     private final AllureProperties cfg;
     private final ObjectProvider<ReportStore> store;
+    private final ObjectProvider<LiveVersionStore> liveStore;
 
     public RedirectConfiguration(@Value("${springdoc.swagger-ui.path}") String swaggerPath,
                                  AllureProperties cfg,
-                                 ObjectProvider<ReportStore> store) {
+                                 ObjectProvider<ReportStore> store,
+                                 ObjectProvider<LiveVersionStore> liveStore) {
         this.swaggerPath = swaggerPath;
         this.cfg = cfg;
         this.store = store;
+        this.liveStore = liveStore;
     }
 
     @Override
@@ -47,6 +54,12 @@ public class RedirectConfiguration implements WebMvcConfigurer {
         // A report URL without the trailing slash: the report page loads its files by relative paths.
         registry.addRedirectViewController(join("/", cfg.reports().dir(), "{uuid:[0-9a-fA-F-]+}"),
             "/" + join(cfg.reports().dir(), "{uuid}") + "/").setKeepQueryParams(true);
+        // The same for the live entry of a run.
+        registry.addRedirectViewController("/allure/runs/{uuid:[0-9a-fA-F-]+}", "/allure/runs/{uuid}/")
+            .setKeepQueryParams(true);
+        // A live version without the trailing slash: the report page loads its files by relative paths.
+        registry.addRedirectViewController("/allure/runs/{uuid:[0-9a-fA-F-]+}/{version:v[0-9]{1,9}}",
+            "/allure/runs/{uuid}/{version}/").setKeepQueryParams(true);
     }
 
     /**
@@ -80,5 +93,13 @@ public class RedirectConfiguration implements WebMvcConfigurer {
             .setEtagGenerator(r -> r instanceof ZipEntryResource z ? z.etag() : null)
             .resourceChain(false)
             .addResolver(new ReportArchiveResolver(store));
+        // Serves /allure/runs/<uuid>/v<n>/** from the live version zips. The entry and version.json are controller
+        // methods, and a controller mapping wins over this handler.
+        registry
+            .addResourceHandler("/allure/runs/**")
+            .setCacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
+            .setEtagGenerator(r -> r instanceof ZipEntryResource z ? z.etag() : null)
+            .resourceChain(false)
+            .addResolver(new LiveArchiveResolver(liveStore));
     }
 }

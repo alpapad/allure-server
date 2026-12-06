@@ -47,6 +47,9 @@ public final class AllureReportGenerator {
     /** List of the files in src/main/resources/plugins, written by the Gradle task allurePluginIndex. */
     public static final String PLUGIN_INDEX = "META-INF/allure-server/plugins.idx";
 
+    /** True when the bundled plugin files were copied in this JVM. Guarded by the lock of the class. */
+    private static boolean defaultPluginsExtracted;
+
     private final Collection<AllureServerPlugin> listeners;
     private final AllureProperties allureProperties;
     private final TmsProperties tmsProperties;
@@ -85,7 +88,7 @@ public final class AllureReportGenerator {
     }
 
     @SneakyThrows
-    private static List<Plugin> loadPlugins(Resource logo) {
+    static List<Plugin> loadPlugins(Resource logo) {
         final Path pluginsDirectory = Optional.ofNullable(System.getProperty("allure.plugins.directory"))
             .map(Paths::get)
             .filter(Files::isDirectory)
@@ -115,8 +118,20 @@ public final class AllureReportGenerator {
      * with a pattern. Without the list (for example a run from an IDE without Gradle) the class path is
      * searched as before.
      */
-    private static Path extractDefaultPlugin() {
+    static Path extractDefaultPlugin() {
         final Path to = Paths.get("allure/plugins");
+        synchronized (AllureReportGenerator.class) {
+            // The live generator loads the plugins a second time: the files are copied only once for each JVM.
+            if (defaultPluginsExtracted && Files.isDirectory(to)) {
+                return to;
+            }
+            final Path result = extractDefaultPluginFiles(to);
+            defaultPluginsExtracted = true;
+            return result;
+        }
+    }
+
+    private static Path extractDefaultPluginFiles(Path to) {
         final ClassLoader classLoader = AllureReportGenerator.class.getClassLoader();
         try (InputStream index = classLoader.getResourceAsStream(PLUGIN_INDEX)) {
             if (index == null) {

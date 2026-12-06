@@ -130,6 +130,43 @@ class RunServicePostgresTest {
     }
 
     @Test
+    @DisplayName("should run the live publish and the failed-attempt SQL on PostgreSQL and never change updated_at")
+    void liveSql() {
+        final Instant t0 = Instant.parse("2026-12-06T10:00:00Z");
+        final RunEntity run = newRun("pg-live", RunStatus.OPEN, t0);
+        final UUID id = run.getId();
+        final Instant rendered = t0.plusSeconds(5);
+        final Instant viewed = t0.plusSeconds(6);
+
+        assertThat(runs.publishLive(id, 1, rendered, 1234, 7, viewed)).isEqualTo(1);
+
+        final RunEntity published = runs.findById(id).orElseThrow();
+        assertThat(published.getLiveVersion()).isEqualTo(1);
+        assertThat(published.getLiveRenderedAt()).isEqualTo(rendered);
+        assertThat(published.getLiveAttemptedAt()).isEqualTo(rendered);
+        assertThat(published.getLiveRenderMs()).isEqualTo(1234);
+        assertThat(published.getLiveResults()).isEqualTo(7);
+        assertThat(published.getLiveViewedAt()).isEqualTo(viewed);
+        assertThat(published.getUpdatedAt()).as("the idle reference is not moved").isEqualTo(t0);
+        assertThat(runs.publishLive(id, 1, rendered, 1, 1, viewed)).as("same version").isZero();
+        assertThat(runs.publishLive(id, 0, rendered, 1, 1, viewed)).as("lower version").isZero();
+
+        assertThat(runs.touchLiveAttempt(id, t0.plusSeconds(40), 99)).isEqualTo(1);
+
+        final RunEntity touched = runs.findById(id).orElseThrow();
+        assertThat(touched.getLiveVersion()).isEqualTo(1);
+        assertThat(touched.getLiveRenderedAt()).as("a failed attempt does not move the publish time").isEqualTo(rendered);
+        assertThat(touched.getLiveAttemptedAt()).isEqualTo(t0.plusSeconds(40));
+        assertThat(touched.getLiveRenderMs()).isEqualTo(99);
+        assertThat(touched.getUpdatedAt()).isEqualTo(t0);
+
+        runs.casStatus(id, List.of(RunStatus.OPEN.name()), RunStatus.COMPLETING.name(), t0.plusSeconds(50));
+        assertThat(runs.publishLive(id, 2, rendered, 1, 1, viewed)).as("run is not OPEN").isZero();
+        assertThat(runs.touchLiveAttempt(id, rendered, 1)).as("run is not OPEN").isZero();
+        assertThat(runs.findById(id).orElseThrow().getLiveVersion()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("should run the completion, re-open and retention SQL on PostgreSQL with the time as a parameter")
     void completionAndRetentionSql() {
         final Instant t0 = Instant.parse("2026-12-06T10:00:00Z");

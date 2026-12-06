@@ -38,15 +38,18 @@ public class RunMaintenance {
     private final RunCompletionService completionService;
     private final RunProperties properties;
     private final Clock clock;
+    private final LiveVersionStore liveVersions;
 
     public RunMaintenance(RunRepository runs, RunBatchRepository batches, RunFileStore store,
-                          RunCompletionService completionService, RunProperties properties, Clock clock) {
+                          RunCompletionService completionService, RunProperties properties, Clock clock,
+                          LiveVersionStore liveVersions) {
         this.runs = runs;
         this.batches = batches;
         this.store = store;
         this.completionService = completionService;
         this.properties = properties;
         this.clock = clock;
+        this.liveVersions = liveVersions;
     }
 
     @Scheduled(fixedDelayString = "${allure.run.idle-sweep-interval-seconds:60}",
@@ -165,6 +168,8 @@ public class RunMaintenance {
     private void sweepFolders(Instant now) {
         for (UUID id : store.runIds()) {
             try {
+                // A tmp file of a live render that a crash stopped. A render that runs writes its file all the time.
+                liveVersions.sweepTmp(id, now.minus(ORPHAN_AGE));
                 final RunStatus status = runs.findStatusById(id).orElse(null);
                 if (status == null) {
                     if (isOlderThanOrphanAge(id, now)) {

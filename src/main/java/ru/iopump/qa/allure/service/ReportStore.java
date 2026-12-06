@@ -16,7 +16,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
@@ -29,7 +28,6 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
 
 /**
  * The one place that knows the report files on disk. A report is one zip file {@code <uuid>.zip} in the
@@ -86,21 +84,7 @@ public final class ReportStore {
      * @return the entry, or empty when the zip file, or the entry, does not exist or the zip file is corrupt
      */
     public Optional<ZipEntryResource> openEntry(UUID uuid, String entryName) {
-        final Path zip = zipPath(uuid);
-        try (ZipHandleCache.Lease lease = cache.acquire(zip)) {
-            final ZipEntry entry = lease.zip().getEntry(entryName);
-            if (entry == null || entry.isDirectory()) {
-                return Optional.empty();
-            }
-            return Optional.of(new ZipEntryResource(cache, zip, entryName, entry.getSize(), entry.getCrc(),
-                lease.lastModifiedMillis()));
-        } catch (NoSuchFileException e) {
-            return Optional.empty();
-        } catch (IOException e) {
-            log.warn("Report zip of '{}' cannot be read: {}", uuid, e.toString());
-            log.debug("Report zip read failure", e);
-            return Optional.empty();
-        }
+        return ZipEntries.open(cache, zipPath(uuid), entryName, "Report zip of '" + uuid + "'");
     }
 
     /**

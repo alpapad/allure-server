@@ -459,7 +459,12 @@ public class JpaReportService {
 
     /** The URL of {@code index.html} of a report. The same string is in the {@code executor.json}. */
     private String indexUrl(String baseUrl, UUID uuid) {
-        return join(baseUrl, cfg.reports().dir(), uuid.toString(), "index.html");
+        return indexUrl(baseUrl, cfg.reports().dir(), uuid);
+    }
+
+    /** The same rule without an instance. The live render uses it for the links of the history. */
+    static String indexUrl(String baseUrl, String reportsDir, UUID uuid) {
+        return join(baseUrl, reportsDir, uuid.toString(), "index.html");
     }
 
     /** The URL path that the "latest" redirect of a report path points to. It is not a file path. */

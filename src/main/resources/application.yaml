@@ -165,6 +165,15 @@ allure:
     keep-files-after-complete-days: 7  # files of a COMPLETED run are deleted after this time
     row-retention-days: 90      # a COMPLETED, ABORTED or EXPIRED run row is deleted after this time
     retention-interval-minutes: 60  # time between two retention sweeps
+    live:                       # live render of an open run (a render starts only when a viewer asks)
+      min-interval-seconds: 30  # shortest time between the starts of two renders of one run
+      adaptive-factor: 3        # the interval is at least this number times the time of the last render
+      viewer-window-seconds: 120  # a viewer counts as present for this time after the last look
+      max-concurrent: 1         # largest number of live renders at the same time, over all runs
+      keep-warm: false          # true: render a viewed run again also when nobody asks
+      keep-warm-window-minutes: 5  # keep-warm renders a run for this time after the last look
+      keep-warm-interval-seconds: 30  # time between two keep-warm checks
+      keep-versions: 2          # live versions that stay on the disk for each run
 logging:
   level:
     root: INFO
