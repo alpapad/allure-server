@@ -1,0 +1,7 @@
+id: shadow-html
+name: Shadow DOM HTML attachments
+description: Shows text/html attachments in a shadow root of the report page instead of an iframe
+jsFiles:
+  - index.js
+cssFiles:
+  - styles.css

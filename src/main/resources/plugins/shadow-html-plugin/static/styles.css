@@ -1,0 +1,9 @@
+/* The box grows with its content: no own scroll bar. flow-root keeps the margins of the content inside the box. */
+.shadow-html__host {
+    display: flow-root;
+    overflow: visible;
+    height: auto;
+    max-height: none;
+    background: #fff;
+    padding: 8px;
+}
