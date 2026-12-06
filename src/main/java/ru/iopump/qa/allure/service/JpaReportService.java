@@ -50,7 +50,6 @@ import static java.util.Optional.ofNullable;
 import static org.apache.commons.io.FileUtils.deleteQuietly;
 import static ru.iopump.qa.allure.helper.ExecutorCiPlugin.JSON_FILE_NAME;
 import static ru.iopump.qa.allure.helper.Util.join;
-import static ru.iopump.qa.allure.service.PathUtil.str;
 
 @Component
 @Slf4j
@@ -65,6 +64,7 @@ public class JpaReportService {
     private final ServeRedirectHelper redirection;
     private final JpaReportRepository repository;
     private final ResultService resultService;
+    private final ReportStore store;
     private final BrandingService branding;
     private final HistoryService history;
     private final TransactionTemplate transaction;
@@ -79,6 +79,7 @@ public class JpaReportService {
                             JpaReportRepository repository,
                             AllureReportGenerator reportGenerator,
                             ServeRedirectHelper redirection,
+                            ReportStore store,
                             ResultService resultService,
                             BrandingService branding,
                             HistoryService history,
@@ -90,6 +91,7 @@ public class JpaReportService {
         this.repository = repository;
         this.reportGenerator = reportGenerator;
         this.redirection = redirection;
+        this.store = store;
         this.resultService = resultService;
         this.branding = branding;
         this.history = history;
@@ -99,13 +101,13 @@ public class JpaReportService {
     @PostConstruct
     protected void initRedirection() {
         repository.findByActiveTrue().forEach(
-            e -> redirection.mapRequestTo(join(cfg.reports().path(), e.getPath()), reportsDir.resolve(e.getUuid().toString()).toString())
+            e -> redirection.mapRequestTo(join(cfg.reports().path(), e.getPath()), redirectTarget(e.getUuid()))
         );
     }
 
     /**
      * Deletes all history rows (trend and test history) of all paths, and the inactive reports with their
-     * folders. The folders of the active reports stay.
+     * zip files. The zip files of the active reports stay.
      *
      * @return the deleted inactive reports
      */
@@ -116,16 +118,16 @@ public class JpaReportService {
 
         final Collection<ReportEntity> entitiesInactive = repository.deleteByActiveFalse();
 
-        // delete the folders of the inactive reports
+        // delete the zip files of the inactive reports
         entitiesInactive
-            .forEach(e -> ReportFiles.deleteQuietly(reportsDir, e.getUuid()));
+            .forEach(e -> store.deleteQuietly(e.getUuid()));
 
         return entitiesInactive;
     }
 
     public void internalDeleteByUUID(UUID uuid) throws IOException {
         repository.deleteById(uuid);
-        ReportFiles.delete(reportsDir, uuid);
+        store.delete(uuid);
     }
 
     /**
@@ -141,7 +143,7 @@ public class JpaReportService {
         final ReportEntity entity = repository.findOneByUuid(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report '" + uuid + "' not found"));
         repository.deleteById(id);
-        ReportFiles.delete(reportsDir, id);
+        store.delete(id);
         log.info("Report '{}' deleted", id);
         return entity;
     }
@@ -149,7 +151,7 @@ public class JpaReportService {
     public Collection<ReportEntity> deleteAll() throws IOException {
         var res = getAll();
         repository.deleteAll();
-        FileUtils.deleteDirectory(reportsDir.toFile());
+        store.deleteAll();
         return res;
     }
 
@@ -157,7 +159,7 @@ public class JpaReportService {
         final Collection<ReportEntity> res = repository.findAllByCreatedDateTimeIsBefore(date);
         res.forEach(e -> {
             repository.deleteById(e.getUuid());
-            ReportFiles.deleteQuietly(reportsDir, e.getUuid());
+            store.deleteQuietly(e.getUuid());
         });
         return res;
     }
@@ -167,26 +169,20 @@ public class JpaReportService {
     }
 
     /**
-     * On-disk size (bytes) for a legacy report whose persisted {@link ReportEntity#getSize()} is
-     * unset (zero). Computed once via a directory walk and backfilled so subsequent renders read
-     * the persisted value instead of walking the report directory again. Callers with a non-zero
-     * persisted size should use it directly and never reach here.
+     * Gives the zip file of a report for the download.
      *
-     * @param uuid report UUID as string
-     * @return size in bytes, or 0 when the report or its directory is gone
+     * @param uuid report UUID as string (validated by caller)
+     * @return the zip file
+     * @throws ResponseStatusException 404 if the report or its zip file does not exist
      */
-    public long backfillReportSize(@NonNull String uuid) {
+    public Path archive(@NonNull String uuid) {
         final UUID id = UUID.fromString(uuid);
-        return repository.findOneByUuid(id)
-            .map(entity -> {
-                final long computedKb = ReportFiles.sizeKB(reportsDir, id);
-                if (computedKb > 0L) {
-                    entity.setSize(computedKb);
-                    repository.saveAndFlush(entity);
-                }
-                return computedKb * 1024L;
-            })
-            .orElse(0L);
+        repository.findOneByUuid(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Report '" + uuid + "' not found"));
+        if (!store.exists(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Report archive not found");
+        }
+        return store.zipPath(id);
     }
 
     @SneakyThrows
@@ -197,68 +193,79 @@ public class JpaReportService {
 
         // New report destination and entity — unzip pre-built report archive into the reports dir
         // (uploadReport consumes an already-generated Allure report, not raw results).
+        // The folder is a temporary place: it is packed into the zip file of the report and then deleted.
         final Path destination = resultService.unzipAndStore(archiveInputStream, reportsDir);
         final UUID uuid = UUID.fromString(destination.getFileName().toString());
-        final boolean hasIndex;
-        try (var paths = Files.list(destination)) {
-            hasIndex = paths.anyMatch(path -> path.getFileName().toString().equals("index.html"));
+        try {
+            final boolean hasIndex;
+            try (var paths = Files.list(destination)) {
+                hasIndex = paths.anyMatch(path -> path.getFileName().toString().equals("index.html"));
+            }
+            Preconditions.checkArgument(hasIndex, "Uploaded archive is not an Allure Report");
+
+            // Uploaded reports skip generation, so branding is applied here to match generated reports.
+            // Idempotent (marker-file guarded).
+            branding.applyBranding(destination);
+
+            // Find prev report if present
+            final Optional<ReportEntity> prevEntity = repository.findByPathOrderByCreatedDateTimeDesc(reportPath)
+                .stream()
+                .findFirst();
+
+            // Add CI executor information
+            var safeExecutorInfo = addExecutionInfo(
+                destination,
+                executorInfo,
+                indexUrl(baseUrl, uuid),
+                uuid
+            );
+
+            // One zip file, the same form as a generated report
+            store.pack(destination, uuid);
+
+            log.info("Report '{}' loaded as zip", uuid);
+
+            // An uploaded report writes no history rows (decision of the user, W03). It is shown as it is.
+            // Only a generation of the server makes history.
+
+            // New report entity
+            final ReportEntity newEntity = ReportEntity.builder()
+                .uuid(uuid)
+                .path(reportPath)
+                .createdDateTime(LocalDateTime.now(ZoneOffset.UTC))
+                .url(join(baseUrl, cfg.reports().dir(), uuid.toString()) + "/")
+                .level(prevEntity.map(e -> e.getLevel() + 1).orElse(0L))
+                .active(true)
+                .size(store.sizeKB(uuid))
+                .buildUrl(
+                    // Взять Build Url
+                    ofNullable(safeExecutorInfo.getBuildUrl())
+                        // Or Build Name
+                        .or(() -> ofNullable(safeExecutorInfo.getBuildName()))
+                        // Or Executor Name
+                        .or(() -> ofNullable(safeExecutorInfo.getName()))
+                        // Or Executor Type
+                        .orElse(safeExecutorInfo.getType())
+                )
+                .build();
+
+            // Add request mapping
+            redirection.mapRequestTo(newEntity.getPath(), redirectTarget(uuid));
+
+            // Persist
+            handleMaxHistory(newEntity);
+            repository.saveAndFlush(newEntity);
+
+            // Disable prev report
+            prevEntity.ifPresent(e -> e.setActive(false));
+
+            return newEntity;
+        } catch (Exception e) {
+            store.deleteQuietly(uuid);
+            throw e;
+        } finally {
+            FileUtils.deleteQuietly(destination.toFile());
         }
-        Preconditions.checkArgument(hasIndex, "Uploaded archive is not an Allure Report");
-
-        // Uploaded reports skip generation, so branding is applied here to match generated reports
-        // instead of waiting for the next startup sweep. Idempotent (marker-file guarded).
-        branding.applyBranding(destination);
-
-        // Find prev report if present
-        final Optional<ReportEntity> prevEntity = repository.findByPathOrderByCreatedDateTimeDesc(reportPath)
-            .stream()
-            .findFirst();
-
-        // Add CI executor information
-        var safeExecutorInfo = addExecutionInfo(
-            destination,
-            executorInfo,
-            indexUrl(baseUrl, uuid),
-            uuid
-        );
-
-        log.info("Report '{}' loaded", destination);
-
-        // An uploaded report writes no history rows (decision of the user, W03). It is shown as it is.
-        // Only a generation of the server makes history.
-
-        // New report entity
-        final ReportEntity newEntity = ReportEntity.builder()
-            .uuid(uuid)
-            .path(reportPath)
-            .createdDateTime(LocalDateTime.now(ZoneOffset.UTC))
-            .url(join(baseUrl, cfg.reports().dir(), uuid.toString()) + "/")
-            .level(prevEntity.map(e -> e.getLevel() + 1).orElse(0L))
-            .active(true)
-            .size(ReportEntity.sizeKB(destination))
-            .buildUrl(
-                // Взять Build Url
-                ofNullable(safeExecutorInfo.getBuildUrl())
-                    // Or Build Name
-                    .or(() -> ofNullable(safeExecutorInfo.getBuildName()))
-                    // Or Executor Name
-                    .or(() -> ofNullable(safeExecutorInfo.getName()))
-                    // Or Executor Type
-                    .orElse(safeExecutorInfo.getType())
-            )
-            .build();
-
-        // Add request mapping
-        redirection.mapRequestTo(newEntity.getPath(), reportsDir.resolve(uuid.toString()).toString());
-
-        // Persist
-        handleMaxHistory(newEntity);
-        repository.saveAndFlush(newEntity);
-
-        // Disable prev report
-        prevEntity.ifPresent(e -> e.setActive(false));
-
-        return newEntity;
     }
 
     /**
@@ -303,7 +310,7 @@ public class JpaReportService {
         final Optional<ReportEntity> prevEntity = pathReports.stream().findFirst();
 
         // New report: one zip file, no folder
-        final Path destination = ReportFiles.zip(reportsDir, uuid);
+        final Path destination = store.zipPath(uuid);
 
         // Add CI executor information
         var safeExecutorInfo = addExecutionInfo(
@@ -338,7 +345,7 @@ public class JpaReportService {
             generated = history.readGenerated(destination);
         } catch (RuntimeException e) {
             // A failed generation leaves no zip (the generator already removed its tmp file)
-            ReportFiles.deleteQuietly(reportsDir, uuid);
+            store.deleteQuietly(uuid);
             throw e;
         } finally {
 
@@ -357,7 +364,7 @@ public class JpaReportService {
             .url(reportUrl)
             .level(prevEntity.map(e -> e.getLevel() + 1).orElse(0L))
             .active(true)
-            .size(ReportEntity.sizeKB(destination))
+            .size(store.sizeKB(uuid))
             .buildUrl(
                 // Взять Build Url
                 ofNullable(safeExecutorInfo.getBuildUrl())
@@ -381,13 +388,12 @@ public class JpaReportService {
             });
         } catch (RuntimeException e) {
             // Nothing is committed, so the new zip is an orphan. The old reports and the mapping stay as they were.
-            ReportFiles.deleteQuietly(reportsDir, uuid);
+            store.deleteQuietly(uuid);
             throw e;
         }
 
         // After the commit: the mapping and the retention of the old reports
-        // W05 serves the zip of this uuid
-        redirection.mapRequestTo(newEntity.getPath(), reportsDir.resolve(uuid.toString()).toString());
+        redirection.mapRequestTo(newEntity.getPath(), redirectTarget(uuid));
         final long levelBefore = newEntity.getLevel();
         handleMaxHistory(newEntity);
         if (newEntity.getLevel() != levelBefore) {
@@ -423,7 +429,7 @@ public class JpaReportService {
                 final var toDelete = allReports.stream().skip(max).toList();
                 toDelete.forEach(e -> {
                     log.info("Report '{}' will be deleted", e);
-                    ReportFiles.deleteQuietly(reportsDir, e.getUuid());
+                    store.deleteQuietly(e.getUuid());
                     repository.delete(e);
                 });
 
@@ -435,7 +441,12 @@ public class JpaReportService {
 
     /** The URL of {@code index.html} of a report. The same string is in the {@code executor.json}. */
     private String indexUrl(String baseUrl, UUID uuid) {
-        return baseUrl + str(reportsDir.resolve(uuid.toString())) + "/index.html";
+        return join(baseUrl, cfg.reports().dir(), uuid.toString(), "index.html");
+    }
+
+    /** The URL path that the "latest" redirect of a report path points to. It is not a file path. */
+    private String redirectTarget(UUID uuid) {
+        return join(cfg.reports().dir(), uuid.toString());
     }
 
     @NotNull

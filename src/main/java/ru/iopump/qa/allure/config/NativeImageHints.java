@@ -55,7 +55,6 @@ public class NativeImageHints implements RuntimeHintsRegistrar {
         AllureReportGenerator.PLUGIN_INDEX,
         "plugins/**",
         // Application resources read by name.
-        "brew-brand/*",
         "icons/*",
         "config/*",
         // Flyway SQL migrations.

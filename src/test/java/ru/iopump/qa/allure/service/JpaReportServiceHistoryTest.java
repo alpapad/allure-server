@@ -59,6 +59,8 @@ class JpaReportServiceHistoryTest {
     @Autowired
     private JpaReportService service;
     @Autowired
+    private ReportStore store;
+    @Autowired
     private JpaReportRepository reports;
     @Autowired
     private HistoryService history;
@@ -94,7 +96,7 @@ class JpaReportServiceHistoryTest {
         final ReportEntity fourth = generate(path, work, 4);
 
         assertThat(builds.count()).isEqualTo(4);
-        final Path zip = ReportFiles.zip(service.getReportsDir(), fourth.getUuid());
+        final Path zip = store.zipPath(fourth.getUuid());
         final JsonNode trend = mapper.readTree(GoldenSupport.readZipEntry(zip, "history/history-trend.json"));
         assertThat(trend.size()).isEqualTo(4);
         assertThat(trend.get(0).get("reportUrl").asString()).contains(fourth.getUuid().toString());
@@ -148,10 +150,10 @@ class JpaReportServiceHistoryTest {
         final ReportEntity report = service.generate("zip", List.of(results), false, null, BASE_URL);
 
         final Path reportsDir = service.getReportsDir();
-        final Path zip = ReportFiles.zip(reportsDir, report.getUuid());
+        final Path zip = store.zipPath(report.getUuid());
         assertThat(zip).isRegularFile();
         assertThat(GoldenSupport.readZipEntry(zip, "index.html")).contains("<html");
-        assertThat(ReportFiles.folder(reportsDir, report.getUuid())).doesNotExist();
+        assertThat(reportsDir.resolve(report.getUuid().toString())).doesNotExist();
         try (Stream<Path> files = Files.list(reportsDir)) {
             assertThat(files.map(p -> p.getFileName().toString())).noneMatch(name -> name.endsWith(".tmp"));
         }
@@ -185,8 +187,8 @@ class JpaReportServiceHistoryTest {
         assertThat(tests.count()).isZero();
         assertThat(stats.count()).isZero();
         assertThat(categories.count()).isZero();
-        assertThat(ReportFiles.zip(service.getReportsDir(), second.getUuid())).exists();
-        assertThat(ReportFiles.zip(service.getReportsDir(), first.getUuid())).doesNotExist();
+        assertThat(store.zipPath(second.getUuid())).exists();
+        assertThat(store.zipPath(first.getUuid())).doesNotExist();
     }
 
     @Test

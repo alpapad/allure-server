@@ -1,28 +1,19 @@
 package ru.iopump.qa.allure.config;
 
-import jakarta.annotation.Nonnull;
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
 import org.springframework.web.filter.UrlHandlerFilter;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import org.springframework.web.servlet.resource.PathResourceResolver;
-import org.springframework.web.servlet.resource.ResourceResolverChain;
 import ru.iopump.qa.allure.properties.AllureProperties;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
+import ru.iopump.qa.allure.service.ReportStore;
+import ru.iopump.qa.allure.service.ZipEntryResource;
 
 import static ru.iopump.qa.allure.helper.Util.join;
 
@@ -32,11 +23,14 @@ public class RedirectConfiguration implements WebMvcConfigurer {
 
     private final String swaggerPath;
     private final AllureProperties cfg;
+    private final ObjectProvider<ReportStore> store;
 
     public RedirectConfiguration(@Value("${springdoc.swagger-ui.path}") String swaggerPath,
-                                 AllureProperties cfg) {
+                                 AllureProperties cfg,
+                                 ObjectProvider<ReportStore> store) {
         this.swaggerPath = swaggerPath;
         this.cfg = cfg;
+        this.store = store;
     }
 
     @Override
@@ -50,6 +44,9 @@ public class RedirectConfiguration implements WebMvcConfigurer {
         registry.addRedirectViewController("/ui/results", "/app/results");
         registry.addRedirectViewController("/ui/about", "/app/about");
         registry.addRedirectViewController("/ui/swagger", swaggerPath);
+        // A report URL without the trailing slash: the report page loads its files by relative paths.
+        registry.addRedirectViewController(join("/", cfg.reports().dir(), "{uuid:[0-9a-fA-F-]+}"),
+            "/" + join(cfg.reports().dir(), "{uuid}") + "/").setKeepQueryParams(true);
     }
 
     /**
@@ -71,47 +68,17 @@ public class RedirectConfiguration implements WebMvcConfigurer {
         return registration;
     }
 
+    /**
+     * Serves {@code /<reports dir>/<uuid>/**} from the zip file of the report. There is no resource location:
+     * the resolver reads the zip file through the report store. The store is taken lazily, because web slice tests
+     * have no store bean.
+     */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry
             .addResourceHandler(join("/", cfg.reports().dir(), "**"))
-            .addResourceLocations("file:" + cfg.reports().dir())
-            .resourceChain(true)
-            .addResolver(new PathResourceResolver() {
-
-                @Override
-                public Resource resolveResource(HttpServletRequest request,
-                                                @Nonnull String requestPath,
-                                                @Nonnull List<? extends Resource> locations,
-                                                @Nonnull ResourceResolverChain chain) {
-                    return super.resolveResource(request, requestPath, locations, chain);
-                }
-
-                @Override
-                protected Resource getResource(@Nonnull String resourcePath,
-                                               @Nonnull Resource location) throws IOException {
-                    var res = super.getResource(resourcePath, location);
-                    if (res == null) {
-                        return getIndexHtml(resourcePath, location);
-                    }
-                    return res;
-
-                }
-            });
-    }
-
-    @SneakyThrows
-    private Resource getIndexHtml(@Nonnull String resourcePath,
-                                  @Nonnull Resource location) {
-        final Path thisResource = location.getFile().toPath().resolve(resourcePath);
-        if (Files.exists(thisResource) && Files.isDirectory(thisResource)) {
-            return Files.walk(thisResource, 1)
-                .skip(1)
-                .filter(i -> "index.html".equals(i.getFileName().toString()))
-                .map(i -> new FileSystemResource(i.toFile()))
-                .findFirst()
-                .orElse(null);
-        }
-        return null;
+            .setEtagGenerator(r -> r instanceof ZipEntryResource z ? z.etag() : null)
+            .resourceChain(false)
+            .addResolver(new ReportArchiveResolver(store));
     }
 }

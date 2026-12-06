@@ -12,7 +12,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import ru.iopump.qa.allure.entity.ReportEntity;
-import ru.iopump.qa.allure.properties.AllureProperties;
 import ru.iopump.qa.allure.properties.CleanUpProperties;
 import ru.iopump.qa.allure.repo.JpaReportRepository;
 
@@ -34,7 +33,7 @@ import static java.lang.String.format;
 @EnableScheduling
 public class CleanUpServiceConfiguration implements SchedulingConfigurer {
 
-    private final AllureProperties allureProperties;
+    private final ReportStore reportStore;
     private final CleanUpProperties cleanUpProperties;
     private final JpaReportRepository repository;
     private final ObjectMapper objectMapper;
@@ -110,6 +109,13 @@ public class CleanUpServiceConfiguration implements SchedulingConfigurer {
 
             if (log.isInfoEnabled()) log.info("CleanUp finished with results: " + print(processedReports));
 
+            // Remove the leftovers of failed writes and uploads. A failure does not stop the trigger.
+            try {
+                reportStore.sweepStale(!cleanUpProperties.isNotDryRun());
+            } catch (RuntimeException e) {
+                log.warn("CleanUp sweep of stale report files failed: {}", e.toString());
+            }
+
         }, triggerContext -> {
 
             final LocalDate nextDate = Optional.ofNullable(triggerContext.lastScheduledExecutionTime())
@@ -132,10 +138,10 @@ public class CleanUpServiceConfiguration implements SchedulingConfigurer {
     private Pair<ReportEntity, Boolean> delete(ReportEntity report) {
         // Удаление из БД
         if (cleanUpProperties.isNotDryRun()) repository.delete(report);
-        // Удалить файлы отчета (zip, и папка для загруженного отчета) и сохранить результат
+        // Удалить файл отчета (zip) и сохранить результат
         final boolean isDeleted;
         if (cleanUpProperties.isNotDryRun())
-            isDeleted = ReportFiles.deleteQuietly(allureProperties.reports().dirPath(), report.getUuid());
+            isDeleted = reportStore.deleteQuietly(report.getUuid());
         else
             isDeleted = true;
 

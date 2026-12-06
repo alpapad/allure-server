@@ -33,6 +33,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -279,5 +280,53 @@ class AllureReportControllerTest {
         assertThat(problem)
             .as("ProblemDetail must contain errors entry")
             .containsKey("errors");
+    }
+
+    // ─────────────────────────────── archive download ───────────────────────────────
+
+    @Test
+    @DisplayName("should download the zip file of a report with Range support")
+    void downloadArchive_existing_returnsZip(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        // GIVEN – the service gives a real zip file
+        final java.nio.file.Path zip = java.nio.file.Files.write(dir.resolve(EXISTING_UUID + ".zip"),
+            "0123456789-zip-bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        when(reportService.archive(EXISTING_UUID)).thenReturn(zip);
+
+        // WHEN
+        MvcResult result = mockMvc.perform(get("/api/report/{uuid}/archive", EXISTING_UUID))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        // THEN
+        assertThat(result.getResponse().getContentType()).isEqualTo("application/zip");
+        assertThat(result.getResponse().getHeader("Content-Disposition"))
+            .contains("attachment").contains(EXISTING_UUID + ".zip");
+        assertThat(result.getResponse().getHeader("Last-Modified")).isNotBlank();
+        assertThat(result.getResponse().getContentAsByteArray()).isEqualTo(java.nio.file.Files.readAllBytes(zip));
+
+        MvcResult range = mockMvc.perform(get("/api/report/{uuid}/archive", EXISTING_UUID).header("Range", "bytes=0-9"))
+            .andExpect(status().isPartialContent())
+            .andReturn();
+        assertThat(range.getResponse().getContentAsString()).isEqualTo("0123456789");
+    }
+
+    @Test
+    @DisplayName("should return 404 ProblemDetail when the archive of an unknown report is requested")
+    void downloadArchive_missing_returns404() throws Exception {
+        when(reportService.archive(MISSING_UUID))
+            .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Report '" + MISSING_UUID + "' not found"));
+
+        MvcResult result = mockMvc.perform(get("/api/report/{uuid}/archive", MISSING_UUID))
+            .andExpect(status().isNotFound())
+            .andReturn();
+
+        assertThat(result.getResponse().getContentType()).contains("application/problem+json");
+    }
+
+    @Test
+    @DisplayName("should return 400 when the UUID of the archive request is malformed")
+    void downloadArchive_malformedUuid_returns400() throws Exception {
+        mockMvc.perform(get("/api/report/{uuid}/archive", MALFORMED_UUID))
+            .andExpect(status().isBadRequest());
     }
 }

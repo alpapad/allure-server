@@ -13486,37 +13486,6 @@
       "type": "ru.iopump.qa.allure.config.BrandingService"
     },
     {
-      "type": "ru.iopump.qa.allure.config.BrandingSweepConfiguration",
-      "methods": [
-        {
-          "name": "sweepOnStartup",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "ru.iopump.qa.allure.config.BrandingSweepConfiguration$$SpringCGLIB$$0",
-      "fields": [
-        {
-          "name": "$$beanFactory"
-        },
-        {
-          "name": "CGLIB$CALLBACK_FILTER"
-        },
-        {
-          "name": "CGLIB$FACTORY_DATA"
-        }
-      ],
-      "methods": [
-        {
-          "name": "CGLIB$SET_STATIC_CALLBACKS",
-          "parameterTypes": [
-            "org.springframework.cglib.proxy.Callback[]"
-          ]
-        }
-      ]
-    },
-    {
       "type": "ru.iopump.qa.allure.config.CacheConfiguration"
     },
     {
@@ -16239,12 +16208,6 @@
     },
     {
       "glob": "banner.txt"
-    },
-    {
-      "glob": "brew-brand/brew-brand.css"
-    },
-    {
-      "glob": "brew-brand/brew-brand.js"
     },
     {
       "glob": "ch/qos/logback/classic/logback-classic-version.properties"

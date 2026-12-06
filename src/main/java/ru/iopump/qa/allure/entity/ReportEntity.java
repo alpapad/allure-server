@@ -15,7 +15,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.ObjectUtils;
 
 import java.net.MalformedURLException;
@@ -64,21 +63,19 @@ public class ReportEntity {
     private String buildUrl = "";
 
     /**
-     * Size in KB of a report on disk. A generated report is a zip file (W04), an uploaded report is still a
-     * folder (until W05).
+     * Size in KB of a report: the size of its zip file.
+     *
+     * @return the size, or 0 when the path is null, does not exist or is not a regular file
      */
     public static long sizeKB(@Nullable Path path) {
-        if (path == null || Files.notExists(path)) {
+        if (path == null || !Files.isRegularFile(path)) {
             return 0L;
         }
-        if (Files.isRegularFile(path)) {
-            try {
-                return Files.size(path) / 1024;
-            } catch (java.io.IOException e) {
-                return 0L;
-            }
+        try {
+            return Files.size(path) / 1024;
+        } catch (java.io.IOException e) {
+            return 0L;
         }
-        return FileUtils.sizeOfDirectory(path.toFile()) / 1024;
     }
 
     public static boolean isFullUrl(@Nullable String url) {

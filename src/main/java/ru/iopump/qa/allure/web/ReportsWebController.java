@@ -205,14 +205,10 @@ public class ReportsWebController {
     /**
      * Report size in bytes, taken from the persisted {@link ReportEntity#getSize()} (stored in KB
      * at upload/generate time) to avoid a recursive filesystem walk on every render. Legacy rows
-     * with an unset (zero) size are computed once and backfilled by {@link JpaReportService}.
+     * with an unset (zero) size show 0.
      */
     private long reportSizeBytes(ReportEntity entity) {
-        final long persistedKb = entity.getSize();
-        if (persistedKb > 0L) {
-            return persistedKb * 1024L;
-        }
-        return reportService.backfillReportSize(entity.getUuid().toString());
+        return entity.getSize() * 1024L;
     }
 
     /**

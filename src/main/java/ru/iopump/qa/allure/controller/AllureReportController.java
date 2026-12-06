@@ -16,7 +16,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,6 +45,8 @@ import ru.iopump.qa.allure.service.ResultService;
 import ru.iopump.qa.util.StreamUtil;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -167,6 +175,25 @@ public class AllureReportController {
         @PathVariable @NotBlank @Pattern(regexp = PathUtil.UUID_PATTERN) String uuid
     ) throws IOException {
         reportService.deleteByUuid(uuid);
+    }
+
+    @Operation(summary = "Download the zip file of a report")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "The zip file of the report"),
+        @ApiResponse(responseCode = "404", description = "Report or zip not found")
+    })
+    @GetMapping("/{uuid}/archive")
+    public ResponseEntity<Resource> downloadArchive(
+        @Parameter(description = "UUID of the report", required = true)
+        @PathVariable @NotBlank @Pattern(regexp = PathUtil.UUID_PATTERN) String uuid
+    ) throws IOException {
+        final Path zip = reportService.archive(uuid);
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(ZIP_MIME))
+            .header(HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment().filename(uuid + ".zip").build().toString())
+            .lastModified(Files.getLastModifiedTime(zip).toInstant())
+            .body(new FileSystemResource(zip));
     }
 
     @Operation(summary = "Delete all reports or older than date in epoch seconds")

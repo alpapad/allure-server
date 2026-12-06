@@ -19,11 +19,9 @@ import java.util.regex.Matcher;
  * Spring-owned, stateless collaborator that applies Brew.QA branding (favicon, sidebar logo, home
  * link) to a single generated Allure report directory.
  *
- * <p>This is the single source of truth for branding logic. It is injected directly into
- * {@link BrandingSweepConfiguration} (retroactive startup sweep) and the upload of a report, so
- * neither collaborator has to reach for the reflective external-plugin discovery mechanism.
- * A generated report gets its branding from the report plugin {@code zz-brew-brand-plugin}, not from
- * this service.
+ * <p>The service is used only by the upload of a built report. A generated report gets its branding
+ * from the report plugin {@code zz-brew-brand-plugin}. This service copies the files of that plugin
+ * (from the class path) into the unpacked upload, so there is one copy of the brand files.
  *
  * <p>Idempotent: re-running on an already-branded report is a no-op (marker file check).
  */
@@ -35,9 +33,9 @@ public final class BrandingService {
     private static final String BRAND_JS = "brew-brand.js";
     private static final String FAVICON_SVG = "favicon.svg";
     private static final String INDEX_HTML = "index.html";
-    private static final String CLASSPATH_ICON = "static/icon.svg";
-    private static final String CLASSPATH_CSS = "brew-brand/brew-brand.css";
-    private static final String CLASSPATH_JS = "brew-brand/brew-brand.js";
+    private static final String CLASSPATH_ICON = "plugins/zz-brew-brand-plugin/static/favicon.svg";
+    private static final String CLASSPATH_CSS = "plugins/zz-brew-brand-plugin/static/brew-brand.css";
+    private static final String CLASSPATH_JS = "plugins/zz-brew-brand-plugin/static/brew-brand.js";
 
     private static final String HEAD_INJECTION = """
         <link rel="icon" href="favicon.svg" type="image/svg+xml">

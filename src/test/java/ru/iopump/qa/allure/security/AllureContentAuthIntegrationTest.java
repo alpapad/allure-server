@@ -15,6 +15,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -46,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class AllureContentAuthIntegrationTest {
 
-    private static final String REPORT_FOLDER = "f9-content-auth";
+    private static final String REPORT_UUID = UUID.randomUUID().toString();
     private static final String INDEX_HTML = "<html><body>f9</body></html>";
 
     @Autowired
@@ -58,14 +61,13 @@ class AllureContentAuthIntegrationTest {
     @Autowired
     private AllureProperties allureProperties;
 
-    private Path seededReportDir;
+    private Path seededZip;
     private String allureRequestPath;
 
     @AfterEach
     void cleanup() throws IOException {
-        if (seededReportDir != null && Files.exists(seededReportDir)) {
-            Files.deleteIfExists(seededReportDir.resolve("index.html"));
-            Files.deleteIfExists(seededReportDir);
+        if (seededZip != null) {
+            Files.deleteIfExists(seededZip);
         }
         // Always restore the default OPEN posture so a failing test does not leak state.
         systemSettingsService.updateRequireApiAuth(false, "test-actor");
@@ -107,14 +109,16 @@ class AllureContentAuthIntegrationTest {
     ///// helpers /////
 
     private void seedReportIndex() throws IOException {
-        // Resolve the exact dir the RedirectConfiguration resource handler serves from, so the
-        // /allure/<dir>/<folder>/ request maps to this seeded index.html.
+        // A report is a zip file <uuid>.zip in the configured reports dir. A folder is not served.
         final Path reportsRoot = allureProperties.reports().dirPath();
-        seededReportDir = reportsRoot.resolve(REPORT_FOLDER);
-        Files.createDirectories(seededReportDir);
-        Files.writeString(seededReportDir.resolve("index.html"), INDEX_HTML, StandardCharsets.UTF_8);
+        Files.createDirectories(reportsRoot);
+        seededZip = reportsRoot.resolve(REPORT_UUID + ".zip");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(seededZip))) {
+            zip.putNextEntry(new ZipEntry("index.html"));
+            zip.write(INDEX_HTML.getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
 
-        // RedirectConfiguration maps "/<dir>/**"; a directory request resolves to its index.html.
-        allureRequestPath = "/" + allureProperties.reports().dir() + REPORT_FOLDER + "/index.html";
+        allureRequestPath = "/" + allureProperties.reports().dir() + REPORT_UUID + "/index.html";
     }
 }
