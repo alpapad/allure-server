@@ -10,6 +10,7 @@
 /allure-plugin-api/build
 /allure-generator/build
 /allure-server-junit/build
+/allure-server-gradle-plugin/build
 /keys
 /allure
 

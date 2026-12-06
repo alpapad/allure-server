@@ -1,0 +1,62 @@
+plugins {
+    id 'java-gradle-plugin'
+}
+
+description = 'Gradle plugin: connects a CI build to a run of Allure Server'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// A consumer build on Gradle 8 with Java 17 must load the plugin.
+tasks.named('compileJava') {
+    options.release = 17
+}
+
+gradlePlugin {
+    plugins {
+        allureServer {
+            id = 'io.github.alpapad.allure-server'
+            implementationClass = 'io.github.alpapad.allure.gradle.AllureServerPlugin'
+            displayName = 'Allure Server'
+            description = 'Opens a run on Allure Server, passes the settings to the test JVMs and sends batch done'
+        }
+    }
+}
+
+dependencies {
+    testImplementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// The plugin reads its own version for the default notation of the client jar.
+tasks.named('processResources') {
+    def pluginVersion = rootProject.version.toString()
+    inputs.property('pluginVersion', pluginVersion)
+    filesMatching('allure-server-plugin.properties') {
+        expand(version: pluginVersion)
+    }
+}
+
+// The TestKit projects get the JUnit jars from this class path, so they need no network.
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    def junitJars = configurations.testRuntimeClasspath.elements.map { files ->
+        files.collect { it.asFile }
+            .findAll { it.name =~ /^(junit-|opentest4j|apiguardian)/ }
+            .collect { it.absolutePath }
+            .join(File.pathSeparator)
+    }
+    jvmArgumentProviders.add({ ["-Djunit.classpath=" + junitJars.get()] } as CommandLineArgumentProvider)
+}
