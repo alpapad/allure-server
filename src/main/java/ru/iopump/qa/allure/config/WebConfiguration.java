@@ -9,7 +9,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * Web layer wiring for the new server-side rendered UI at {@value #APP_PATH_PREFIX}/**.
  * <p>
  * JTE's {@code gg.jte.TemplateEngine} and {@code JteViewResolver} beans are auto-configured by
- * {@code gg.jte:jte-spring-boot-starter-3} ({@code JteAutoConfiguration}), driven by the
+ * {@code gg.jte:jte-spring-boot-starter-4} ({@code JteAutoConfiguration} for the engine,
+ * {@code ServletJteAutoConfiguration} for the view resolver), driven by the
  * {@code gg.jte.*} properties in {@code application.yaml}. No manual engine/view-resolver beans
  * are declared here — the starter covers both (confirmed: its bean methods are annotated with
  * {@code @ConditionalOnMissingBean}, so we could override if needed, but defaults are correct).

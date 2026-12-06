@@ -7,7 +7,7 @@ ext {
     apacheIoVersion = '2.21.0'
     openApiVersion = '1.8.0'
     allureVersion = '2.39.0'
-    jteVersion = '3.2.3'
+    jteVersion = '3.2.5'
 }
 
 dependencies {
@@ -22,27 +22,31 @@ dependencies {
     implementation "com.google.guava:guava:$guavaVersion"
     /* Open API — spring-cloud-starter-openfeign version managed by Spring Cloud BOM (see build.gradle). */
     implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
 
-    /* OAuth2 — versions managed by Spring Boot BOM. */
+    /* OAuth2 — versions managed by Spring Boot BOM. Boot 4 moved the OAuth2 client auto-configuration
+       (ClientRegistrationRepository from spring.security.oauth2.client.*) into its own module, so the
+       Boot starter is required; the bare spring-security-oauth2-client jar no longer brings it. */
     implementation 'org.springframework.boot:spring-boot-starter-security'
-    implementation 'org.springframework.security:spring-security-oauth2-client'
+    implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
     implementation 'org.springframework.security:spring-security-oauth2-jose'
 
     /* Spring Boot — all versions managed by Spring Boot BOM. */
-    implementation('org.springframework.boot:spring-boot-starter-web') { exclude group: 'ch.qos.logback' }
+    implementation('org.springframework.boot:spring-boot-starter-webmvc') { exclude group: 'ch.qos.logback' }
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     /* Actuator — exposes /actuator/health for the Docker HEALTHCHECK. */
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
-    implementation 'org.hibernate.validator:hibernate-validator'
-    implementation 'org.springframework.boot:spring-boot-starter-security'
+    /* Bean validation — Boot 4 auto-configures the Validator only from spring-boot-validation. */
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    /* @EnableCaching — Boot 4 moved the CacheManager auto-configuration into spring-boot-cache. */
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
 
     implementation 'org.jooq:joor:0.9.15'
 
     /* JTE - server-side templating */
     implementation "gg.jte:jte:$jteVersion"
-    implementation "gg.jte:jte-spring-boot-starter-3:$jteVersion"
+    implementation "gg.jte:jte-spring-boot-starter-4:$jteVersion"
 
     implementation "commons-io:commons-io:$apacheIoVersion"
     /* Logging API*/
@@ -53,9 +57,13 @@ dependencies {
     runtimeOnly 'org.postgresql:postgresql'
     /* Testing — versions managed by Spring Boot BOM. */
     testImplementation 'org.assertj:assertj-core'
-    testImplementation('org.springframework.boot:spring-boot-starter-test')
-    testImplementation 'org.springframework.security:spring-security-test'
+    /* Boot 4 splits the test slices per technology (@WebMvcTest, @DataJpaTest, security test support). */
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 
     implementation 'org.springframework.boot:spring-boot-starter'
-    implementation 'org.springframework.boot:spring-boot-loader-tools'
+    /* spring-boot-loader-tools removed: no code uses it, and the Boot 4 BOM no longer manages it.
+       The bootJar task still packages the spring-boot-loader (PropertiesLauncher) itself. */
 }

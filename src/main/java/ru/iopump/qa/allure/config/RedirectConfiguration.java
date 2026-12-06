@@ -5,10 +5,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
-import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
+import org.springframework.web.filter.UrlHandlerFilter;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -49,9 +52,23 @@ public class RedirectConfiguration implements WebMvcConfigurer {
         registry.addRedirectViewController("/ui/swagger", swaggerPath);
     }
 
-    @Override
-    public void configurePathMatch(PathMatchConfigurer config) {
-        config.setUseTrailingSlashMatch(true);
+    /**
+     * Keeps the old trailing slash match ({@code /api/report/} is handled as {@code /api/report}).
+     * Spring Framework 7 removed {@code PathMatchConfigurer#setUseTrailingSlashMatch}; its replacement is
+     * {@link UrlHandlerFilter}. The filter wraps the request (no redirect) and runs before the Spring
+     * Security filter chain, so the security matchers see the same path as the controllers.
+     * It covers only the controller and redirect prefixes: report content under {@code /allure/reports/}
+     * keeps its trailing slash, because the report index.html loads its plugins by relative paths.
+     */
+    @Bean
+    public FilterRegistrationBean<UrlHandlerFilter> trailingSlashFilter() {
+        final UrlHandlerFilter filter = UrlHandlerFilter
+            .trailingSlashHandler("/api/**", "/app/**", "/ui/**", "/swagger/")
+            .wrapRequest()
+            .build();
+        final FilterRegistrationBean<UrlHandlerFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        return registration;
     }
 
     @Override

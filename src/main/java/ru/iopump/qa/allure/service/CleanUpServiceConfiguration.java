@@ -1,8 +1,7 @@
 package ru.iopump.qa.allure.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -57,7 +56,7 @@ public class CleanUpServiceConfiguration implements SchedulingConfigurer {
     }
 
     @PostConstruct
-    void init() throws JsonProcessingException {
+    void init() {
         final ObjectWriter prettyWriter = objectMapper.writerWithDefaultPrettyPrinter();
 
         log.info("[ALLURE SERVER CONFIGURATION] CleanUp policy settings:\n{}", prettyWriter.writeValueAsString(cleanUpProperties));

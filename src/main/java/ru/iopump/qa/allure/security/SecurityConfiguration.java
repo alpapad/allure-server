@@ -265,8 +265,7 @@ public class SecurityConfiguration {
 
     @Bean
     public AuthenticationManager authenticationManager(ApplicationEventPublisher eventPublisher) {
-        final DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-        provider.setUserDetailsService(userDetailsService);
+        final DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
         final ProviderManager providerManager = new ProviderManager(provider);
         // Publish AuthenticationSuccessEvent so LastLoginListener can stamp lastLoginAt.

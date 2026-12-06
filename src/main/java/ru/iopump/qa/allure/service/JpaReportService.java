@@ -1,8 +1,7 @@
 package ru.iopump.qa.allure.service;
 
-import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import io.qameta.allure.entity.ExecutorInfo;
@@ -396,7 +395,7 @@ public class JpaReportService {
         if (StringUtils.isBlank(executorInfo.getReportName())) {
             executorInfo.setReportName(uuid.toString());
         }
-        final ObjectWriter writer = objectMapper.writer(new DefaultPrettyPrinter());
+        final ObjectWriter writer = objectMapper.writerWithDefaultPrettyPrinter();
         final Path executorPath = resultPathWithInfo.resolve(JSON_FILE_NAME);
         writer.writeValue(executorPath.toFile(), executorInfo);
         log.info("Executor information added to '{}' : {}", executorPath, executorInfo);

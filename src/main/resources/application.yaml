@@ -19,6 +19,10 @@ spring:
     username: sa
     # H2 default password (empty)
     password:
+  jackson:
+    # Spring Boot 4 uses Jackson 3. Keep the JSON of the REST API as it was on Spring Boot 3 / Jackson 2
+    # (property order, null handling for primitives, etc.) so that existing API clients see no change.
+    use-jackson2-defaults: true
   jpa:
     database: H2
     show-sql: false

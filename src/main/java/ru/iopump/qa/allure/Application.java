@@ -2,10 +2,9 @@ package ru.iopump.qa.allure;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.error.ErrorMvcAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import ru.iopump.qa.allure.properties.AllureProperties;
 import ru.iopump.qa.allure.properties.AppSecurityProperties;
@@ -14,7 +13,6 @@ import ru.iopump.qa.allure.properties.CleanUpProperties;
 import ru.iopump.qa.allure.properties.TmsProperties;
 
 @SpringBootApplication(exclude = {SecurityAutoConfiguration.class, ErrorMvcAutoConfiguration.class})
-@EnableCaching
 @EnableTransactionManagement
 @EnableConfigurationProperties({AllureProperties.class, CleanUpProperties.class, BasicProperties.class,
     TmsProperties.class, AppSecurityProperties.class})
