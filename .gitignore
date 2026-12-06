@@ -9,6 +9,7 @@
 # Build output of the vendored Allure subprojects
 /allure-plugin-api/build
 /allure-generator/build
+/allure-server-junit/build
 /keys
 /allure
 

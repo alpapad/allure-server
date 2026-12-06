@@ -1,0 +1,43 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Allure Server client: pushes Allure results to a run of the server while the tests run'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// The client jar runs in the test JVM of the host project. Java 11 is the lowest level that it supports.
+// The tests use JUnit 6, which needs Java 17, so only the main source set gets release 11.
+tasks.named('compileJava') {
+    options.release = 11
+}
+
+dependencies {
+    // The Spring Boot BOM manages the JUnit versions. The root project applies the BOM with the dependency
+    // management plugin, and this plugin does not reach the subprojects.
+    testImplementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+
+    // The host project supplies allure-java-commons. It is not transitive: the server test class path
+    // keeps allure-model 2.33.0.
+    compileOnly "io.qameta.allure:allure-java-commons:$allureJavaVersion"
+
+    testImplementation "io.qameta.allure:allure-java-commons:$allureJavaVersion"
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}

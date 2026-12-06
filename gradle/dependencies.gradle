@@ -18,6 +18,7 @@ ext {
     xmlwiseVersion = '1.2.11'
     retrofitVersion = '3.0.0'
     lombokVersion = '1.18.44'
+    allureJavaVersion = '2.35.5' // allure-java-commons for the client jar allure-server-junit only. The server keeps allureVersion 2.33.0.
 }
 
 dependencies {
@@ -89,6 +90,8 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-postgresql'
+    /* Client jar of the run API. allure-java-commons is compileOnly there, so it is not on this class path. */
+    testImplementation project(':allure-server-junit')
 
     implementation 'org.springframework.boot:spring-boot-starter'
     /* spring-boot-loader-tools removed: no code uses it, and the Boot 4 BOM no longer manages it.
