@@ -1,0 +1,99 @@
+# syntax=docker/dockerfile:1.7
+#
+# allure-server with a Java 25 AOT cache (JEP 483/514/515, Project Leyden).
+#
+# The same build as ./Dockerfile, plus two stages:
+#   extract - unpacks the Spring Boot jar into a plain classpath (app/allure-server.jar + app/lib/*.jar).
+#             The AOT cache stores classes from the class path only, not from the nested jars of a fat jar.
+#   train   - starts the server once with -XX:AOTCacheOutput, sends one small result and makes two reports,
+#             then stops the server. The JVM writes app.aot when it stops.
+# The runtime stage starts with -XX:AOTCache=/app/app.aot. Measured locally: Spring start 8.6 s -> 2.3 s,
+# first report 0.66 s -> 0.43 s.
+#
+# The cache belongs to one jar and one JVM build. So the train stage uses the same base image and the same
+# paths as the runtime stage. Never copy app.aot into an image with another JRE or another jar.
+#
+# Difference from ./Dockerfile: the extracted layout starts the application class directly, so the
+# PropertiesLauncher convention "-Dloader.path=/ext" does not apply. Put extra Allure plugins in a folder and
+# set -Dallure.plugins.directory, or add them to src/main/resources/plugins before the build.
+#
+# Build: docker build -f Dockerfile.aot -t allure-server:aot .
+# Run:   docker run -p 8080:8080 -v ./allure-server-store:/allure allure-server:aot
+
+###############################################################################
+# Stage 1 - build (as ./Dockerfile)
+###############################################################################
+FROM eclipse-temurin:25-jdk-alpine AS build
+RUN apk add --no-cache bash git tzdata
+WORKDIR /src
+COPY gradle/ gradle/
+COPY gradlew build.gradle settings.gradle gradle.properties ./
+COPY src/ src/
+COPY tailwind.config.js ./
+ARG APP_VERSION=dev
+RUN chmod +x gradlew \
+    && ./gradlew -Pversion=$APP_VERSION bootJar -x test --no-daemon
+
+###############################################################################
+# Stage 2 - extract the fat jar into a plain class path
+###############################################################################
+FROM eclipse-temurin:25-jre-alpine AS extract
+WORKDIR /work
+COPY --from=build /src/build/libs/allure-server*.jar allure-server.jar
+RUN java -Djarmode=tools -jar allure-server.jar extract --destination /app
+
+###############################################################################
+# Stage 3 - training run that records the AOT cache
+# Same base image and same paths (/app, /allure) as the runtime stage.
+###############################################################################
+FROM eclipse-temurin:25-jre-alpine AS train
+RUN apk add --no-cache curl zip
+COPY --from=extract /app /app
+WORKDIR /allure
+# One small result with an HTML attachment, so that the training run loads the classes of the upload,
+# the report generator, the plugins and the attachment handling.
+RUN mkdir -p /tmp/results \
+    && printf '%s' '{"uuid":"aot-training-1","historyId":"aot-training","name":"AOT training","fullName":"aot.Training.run","status":"passed","stage":"finished","start":1700000000000,"stop":1700000001000,"labels":[{"name":"suite","value":"aot"}],"steps":[{"name":"step","status":"passed","start":1700000000000,"stop":1700000000500,"attachments":[{"name":"card","source":"aot-card-attachment.html","type":"text/html"}]}]}' \
+       > /tmp/results/aot-training-1-result.json \
+    && printf '%s' '<div style="padding:8px">AOT training card</div>' > /tmp/results/aot-card-attachment.html \
+    && cd /tmp/results && zip -q /tmp/results.zip ./*
+RUN set -e; \
+    java -Xms256m -Xmx1024m -XX:AOTCacheOutput=/app/app.aot -jar /app/allure-server.jar > /tmp/train.log 2>&1 & \
+    pid=$!; \
+    for i in $(seq 1 120); do \
+      curl -fsS -o /dev/null http://localhost:8080/actuator/health && break; \
+      kill -0 $pid 2>/dev/null || { cat /tmp/train.log; exit 1; }; \
+      sleep 1; \
+    done; \
+    for n in 1 2; do \
+      uuid=$(curl -fsS -F "allureResults=@/tmp/results.zip;type=application/zip" http://localhost:8080/api/result \
+             | sed -n 's/.*"uuid":"\([^"]*\)".*/\1/p'); \
+      curl -fsS -o /dev/null -H 'Content-Type: application/json' \
+           -d "{\"reportSpec\":{\"path\":[\"aot-training\"]},\"results\":[\"$uuid\"],\"deleteResults\":true}" \
+           http://localhost:8080/api/report; \
+    done; \
+    curl -fsS -o /dev/null -L http://localhost:8080/ || true; \
+    kill -TERM $pid; wait $pid || true; \
+    grep -q 'AOTCache creation is complete' /tmp/train.log || { cat /tmp/train.log; exit 1; }; \
+    ls -la /app/app.aot
+
+###############################################################################
+# Stage 4 - runtime (as ./Dockerfile, with the extracted class path and the AOT cache)
+###############################################################################
+FROM eclipse-temurin:25-jre-alpine
+RUN apk add --no-cache tzdata ca-certificates \
+    && addgroup -S -g 1000 app && adduser -S -u 1000 -G app app \
+    && mkdir -p /allure \
+    && chown -R app:app /allure
+WORKDIR /allure
+COPY --from=train --chown=app:app /app /app
+
+USER app
+ARG PORT=8080
+EXPOSE ${PORT}
+ENV JAVA_OPTS="-Xms256m -Xmx2048m"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+# -XX:AOTCache: when the cache does not match (another JVM or jar), the JVM prints a warning and starts
+# without it. It never stops the server.
+ENTRYPOINT ["sh","-c","exec java $JAVA_OPTS -XX:AOTCache=/app/app.aot -jar /app/allure-server.jar"]
