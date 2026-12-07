@@ -18,7 +18,7 @@ class OAuth2LoginConfigurationTest {
     @DisplayName("should give an empty repository when OAuth2 login is off, also without credentials")
     void disabled() {
         final ClientRegistrationRepository repository = configuration.clientRegistrationRepository(
-            new AppSecurityProperties(null, false), new GoogleOAuth2Properties("", ""));
+            new AppSecurityProperties(null, false, null), new GoogleOAuth2Properties("", ""));
 
         assertThat(repository.findByRegistrationId("google")).isNull();
         assertThat((Iterable<?>) repository).isEmpty();
@@ -28,7 +28,7 @@ class OAuth2LoginConfigurationTest {
     @DisplayName("should give the Google registration with the credentials when OAuth2 login is on")
     void enabled() {
         final ClientRegistrationRepository repository = configuration.clientRegistrationRepository(
-            new AppSecurityProperties(null, true), new GoogleOAuth2Properties("id-1", "secret-1"));
+            new AppSecurityProperties(null, true, null), new GoogleOAuth2Properties("id-1", "secret-1"));
 
         final ClientRegistration google = repository.findByRegistrationId("google");
         assertThat(google.getClientId()).isEqualTo("id-1");
@@ -42,7 +42,7 @@ class OAuth2LoginConfigurationTest {
     @Test
     @DisplayName("should stop the start without printing the values when OAuth2 login is on and a credential is empty")
     void enabledWithoutCredentials() {
-        final AppSecurityProperties on = new AppSecurityProperties(null, true);
+        final AppSecurityProperties on = new AppSecurityProperties(null, true, null);
 
         assertThatThrownBy(() -> configuration.clientRegistrationRepository(on, new GoogleOAuth2Properties("id-1", " ")))
             .isInstanceOf(IllegalStateException.class)
@@ -55,9 +55,18 @@ class OAuth2LoginConfigurationTest {
     @Test
     @DisplayName("should seed require-api-auth from enable-oauth2 when it is not set, and keep an explicit value")
     void requireApiAuthDefault() {
-        assertThat(new AppSecurityProperties(null, true).requireApiAuth()).isTrue();
-        assertThat(new AppSecurityProperties(null, false).requireApiAuth()).isFalse();
-        assertThat(new AppSecurityProperties(false, true).requireApiAuth()).isFalse();
+        assertThat(new AppSecurityProperties(null, true, null).requireApiAuth()).isTrue();
+        assertThat(new AppSecurityProperties(null, false, null).requireApiAuth()).isFalse();
+        assertThat(new AppSecurityProperties(false, true, null).requireApiAuth()).isFalse();
+    }
+
+    @Test
+    @DisplayName("should require a login by default when OAuth2 login is on, and keep an explicit value")
+    void requireLoginDefault() {
+        assertThat(new AppSecurityProperties(null, true, null).requireLogin()).isTrue();
+        assertThat(new AppSecurityProperties(null, false, null).requireLogin()).isFalse();
+        assertThat(new AppSecurityProperties(null, true, false).requireLogin()).isFalse();
+        assertThat(new AppSecurityProperties(null, false, true).requireLogin()).isTrue();
     }
 
     @Test

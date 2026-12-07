@@ -82,6 +82,10 @@ import static ru.iopump.qa.allure.helper.Util.join;
  * (admin settings UI).
  * Basic auth against the database is always available via {@link DbUserDetailsService}.
  * <p>
+ * {@code app.security.require-login} (default: the value of {@code app.security.enable-oauth2}) removes the guest
+ * surface: every request except the static assets, the health check, {@code /error} and the login flow needs a
+ * signed-in user, and {@code /api/**} and the reports are closed whatever the runtime toggle says.
+ * <p>
  * The run API ({@code /api/run/**}) accepts only an API token (USER or ADMIN): {@link RunApiGuardFilter} answers
  * 401 to every other caller, and a matcher {@code authenticated()} before {@code /api/**} is the second layer.
  */
@@ -98,6 +102,7 @@ public class SecurityConfiguration {
     private final SystemSettingsService systemSettingsService;
     private final SystemSettingsRepository systemSettingsRepository;
     private final boolean enableOAuth2;
+    private final boolean requireLogin;
     private final boolean legacyBasicAuthEnabled;
     private final boolean apiAuthBootstrapDefault;
     private final Set<String> reportContentPatterns;
@@ -118,6 +123,7 @@ public class SecurityConfiguration {
         this.systemSettingsService = systemSettingsService;
         this.systemSettingsRepository = systemSettingsRepository;
         this.enableOAuth2 = appSecurityProperties.enableOauth2();
+        this.requireLogin = appSecurityProperties.requireLogin();
         this.legacyBasicAuthEnabled = basicProperties.enable();
         this.apiAuthBootstrapDefault = appSecurityProperties.requireApiAuth();
         // Report content is served under a CONFIGURABLE prefix; the gate must be derived from the
@@ -136,9 +142,9 @@ public class SecurityConfiguration {
                 + "Migrate to the runtime 'require API auth' toggle in /app/admin/settings and remove "
                 + "this property.");
         }
-        log.info("[ALLURE SERVER SECURITY] Always-on auth | OAuth2: {} | legacy basic.auth.enable: {} "
-                + "| API auth bootstrap default: {}",
-            enableOAuth2, legacyBasicAuthEnabled, appSecurityProperties.requireApiAuth());
+        log.info("[ALLURE SERVER SECURITY] Always-on auth | OAuth2: {} | require login: {} "
+                + "| legacy basic.auth.enable: {} | API auth bootstrap default: {}",
+            enableOAuth2, requireLogin, legacyBasicAuthEnabled, appSecurityProperties.requireApiAuth());
     }
 
     @Bean
@@ -234,9 +240,17 @@ public class SecurityConfiguration {
                         // no password hash). A temp-password user is an authenticated, non-guest
                         // principal, so mutationAuthorizationManager permits the forced-rotation POST.
                         .requestMatchers(HttpMethod.POST, "/app/profile/password")
-                            .access(mutationAuthorizationManager)
-                        .requestMatchers(WebConfiguration.APP_PATH_PATTERN).permitAll()
-                        .anyRequest().permitAll();
+                            .access(mutationAuthorizationManager);
+                    if (requireLogin) {
+                        // app.security.require-login: no guest surface at all. The error page stays public so a
+                        // failed request still renders; the login flow (/login, /oauth2/**, /login/oauth2/code/**)
+                        // and /logout are served by filters that run before this authorization rule.
+                        it.requestMatchers("/error").permitAll()
+                            .anyRequest().authenticated();
+                    } else {
+                        it.requestMatchers(WebConfiguration.APP_PATH_PATTERN).permitAll()
+                            .anyRequest().permitAll();
+                    }
                 }
             })
             .logout(it -> it
@@ -318,7 +332,8 @@ public class SecurityConfiguration {
     private AuthorizationManager<RequestAuthorizationContext> apiAuthorizationManager() {
         final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
         return (authenticationSupplier, context) -> {
-            if (!systemSettingsService.isRequireApiAuth()) {
+            // require-login closes /api/** and the reports whatever the runtime toggle says.
+            if (!requireLogin && !systemSettingsService.isRequireApiAuth()) {
                 return new AuthorizationDecision(true);
             }
             final Authentication authentication = authenticationSupplier.get();

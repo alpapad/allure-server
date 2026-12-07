@@ -64,6 +64,9 @@ spring:
             url: ${tms.api-base-url}
 
 server.port: ${PORT:8080}
+# Actuator (health check) on its own port, not on the public port. MANAGEMENT_SERVER_PORT changes it. In the native
+# image the separate management context is fixed at build time: keep a port that differs from server.port.
+management.server.port: ${MANAGEMENT_SERVER_PORT:9090}
 # Honour X-Forwarded-Proto/-Host/-For from a reverse proxy (Tomcat RemoteIpValve). Tomcat trusts these headers
 # only from private and loopback addresses. Needed behind a TLS proxy: the OAuth2 redirect URI is built from the
 # request. Set SERVER_FORWARD_HEADERS_STRATEGY=none to turn it off.
@@ -102,6 +105,8 @@ basic:
 # OAuth2 login with Google: set APP_SECURITY_ENABLE_OAUTH2=true, OAUTH2_GOOGLE_ALLURE_CLIENT_ID and
 # OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET. When it is enabled, both credentials are required: the start fails
 # without them. The settings are read at start time, also in the native image (no Spring profile).
+# app.security.require-login (APP_SECURITY_REQUIRE_LOGIN): every page, report and API call needs a signed-in user.
+# When it is not set, it has the value of enable-oauth2. Read at start time, not stored in the database.
 app:
   security:
     enable-oauth2: false

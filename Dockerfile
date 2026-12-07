@@ -52,9 +52,11 @@ COPY --from=build --chown=app:app /src/build/libs/allure-server*.jar /app/allure
 
 USER app
 ARG PORT=8080
+# Actuator port (management.server.port); the HEALTHCHECK probes it.
+EXPOSE 9090
 EXPOSE ${PORT}
 ENV JAVA_OPTS="-Xms256m -Xmx2048m"
 # Actuator health endpoint (spring-boot-starter-actuator) gates orchestrator readiness.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-    CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+    CMD wget -qO- http://localhost:9090/actuator/health || exit 1
 ENTRYPOINT ["sh","-c","exec java $JAVA_OPTS -Dloader.path=/ext -jar /app/allure-server.jar"]

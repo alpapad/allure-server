@@ -18,8 +18,8 @@ services:
         APP_VERSION: "3.0.1"
     image: kochetkovma/allure-server:3.0.1
     ports:
-      # Container listens on 8080; the Dockerfile HEALTHCHECK also probes 8080, so change PORT
-      # only together with the healthcheck.
+      # Container listens on 8080. The Dockerfile HEALTHCHECK probes the actuator port 9090
+      # (MANAGEMENT_SERVER_PORT), which is not published.
       - "8080:8080"
     volumes:
       # All application data (allure/results, allure/reports) lives under /allure. The runtime
@@ -87,6 +87,7 @@ services:
       # No Spring profile: the same variables work in the JVM and the native image. When it is enabled, both
       # credentials are REQUIRED - the start fails without them. The first start also seeds require-api-auth: true.
       # APP_SECURITY_ENABLE_OAUTH2: 'true'
+      # APP_SECURITY_REQUIRE_LOGIN: 'true'          # default: the value of APP_SECURITY_ENABLE_OAUTH2; false keeps the guest pages
       # OAUTH2_GOOGLE_ALLURE_CLIENT_ID: your-google-client-id
       # OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET: your-google-client-secret
       # Google redirect URI to register: https://<your host>/login/oauth2/code/google

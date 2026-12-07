@@ -5,10 +5,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.test.web.server.LocalManagementPort;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,13 +35,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "app.security.oauth2.google.client-id=test-client-id",
     "app.security.oauth2.google.client-secret=test-client-secret",
     "basic.auth.enable=false",
+    // Not the default admin/admin, so the first login is not forced to change the password.
+    "basic.auth.password=" + OAuth2LoginIntegrationTest.ADMIN_PASSWORD,
     "gg.jte.development-mode=false",
     "gg.jte.use-precompiled-templates=true"
 })
 class OAuth2LoginIntegrationTest {
 
+    static final String ADMIN_PASSWORD = "Oauth2-Test-Admin-1";
+
     @Autowired
     private MockMvc mockMvc;
+
+    @LocalServerPort
+    private int serverPort;
+
+    @LocalManagementPort
+    private int managementPort;
 
     @Test
     @DisplayName("should redirect the Google login to accounts.google.com with the client id and the redirect URI")
@@ -54,6 +74,46 @@ class OAuth2LoginIntegrationTest {
             .andReturn().getResponse().getContentAsString();
 
         assertThat(page).contains("/oauth2/authorization/google");
+    }
+
+    @Test
+    @DisplayName("should send an anonymous browser on a UI page to the Google login (require-login follows OAuth2)")
+    void uiPagesNeedLogin() throws Exception {
+        for (String page : new String[] {"/app/reports", "/app/results", "/app/about", "/"}) {
+            final String location = mockMvc.perform(get(page).accept(MediaType.TEXT_HTML))
+                .andExpect(status().is3xxRedirection())
+                .andReturn().getResponse().getHeader("Location");
+            assertThat(location).as(page).endsWith("/oauth2/authorization/google");
+        }
+    }
+
+    @Test
+    @DisplayName("should keep the static assets and the login page public")
+    void publicPaths() throws Exception {
+        mockMvc.perform(get("/favicon.ico")).andExpect(status().isOk());
+        mockMvc.perform(get("/login")).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("should serve the public health check on the management port only")
+    void healthOnManagementPort() throws Exception {
+        final HttpClient client = HttpClient.newHttpClient();
+        final HttpResponse<String> management = client.send(HttpRequest.newBuilder(
+            URI.create("http://localhost:" + managementPort + "/actuator/health")).build(), BodyHandlers.ofString());
+        final HttpResponse<String> main = client.send(HttpRequest.newBuilder(
+            URI.create("http://localhost:" + serverPort + "/actuator/health")).build(), BodyHandlers.ofString());
+
+        assertThat(managementPort).isNotEqualTo(serverPort);
+        assertThat(management.statusCode()).isEqualTo(200);
+        assertThat(management.body()).contains("UP");
+        assertThat(main.statusCode()).isNotEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("should open the UI for a signed-in user")
+    void signedInUser() throws Exception {
+        mockMvc.perform(get("/app/reports").with(httpBasic("admin", ADMIN_PASSWORD)))
+            .andExpect(status().isOk());
     }
 
     @Test

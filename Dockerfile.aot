@@ -66,7 +66,7 @@ RUN set -e; \
     java -Xms256m -Xmx1024m -XX:AOTCacheOutput=/app/app.aot -jar /app/allure-server.jar > /tmp/train.log 2>&1 & \
     pid=$!; \
     for i in $(seq 1 120); do \
-      curl -fsS -o /dev/null http://localhost:8080/actuator/health && break; \
+      curl -fsS -o /dev/null http://localhost:9090/actuator/health && break; \
       kill -0 $pid 2>/dev/null || { cat /tmp/train.log; exit 1; }; \
       sleep 1; \
     done; \
@@ -95,10 +95,12 @@ COPY --from=train --chown=app:app /app /app
 
 USER app
 ARG PORT=8080
+# Actuator port (management.server.port); the HEALTHCHECK probes it.
+EXPOSE 9090
 EXPOSE ${PORT}
 ENV JAVA_OPTS="-Xms256m -Xmx2048m"
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+    CMD wget -qO- http://localhost:9090/actuator/health || exit 1
 # -XX:AOTCache: when the cache does not match (another JVM or jar), the JVM prints a warning and starts
 # without it. It never stops the server.
 ENTRYPOINT ["sh","-c","exec java $JAVA_OPTS -XX:AOTCache=/app/app.aot -jar /app/allure-server.jar"]

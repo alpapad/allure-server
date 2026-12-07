@@ -40,23 +40,27 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
-          # /actuator/health is permitAll in both auth modes (SecurityConfiguration), same as the image HEALTHCHECK.
+            - name: management
+              containerPort: 9090
+              protocol: TCP
+          # /actuator/health is on the management port (management.server.port, default 9090) and is permitAll in
+          # every auth mode (SecurityConfiguration), same as the image HEALTHCHECK.
           startupProbe:
             httpGet:
               path: /actuator/health
-              port: http
+              port: management
             initialDelaySeconds: {{ .Values.startupInitialDelay }}
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /actuator/health
-              port: http
+              port: management
             initialDelaySeconds: {{ .Values.livenessInitialDelay }}
             periodSeconds: 30
           readinessProbe:
             httpGet:
               path: /actuator/health
-              port: http
+              port: management
             initialDelaySeconds: {{ .Values.readinessInitialDelay }}
             periodSeconds: 30
           resources:

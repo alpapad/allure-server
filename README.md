@@ -508,6 +508,8 @@ app:
 - Register the redirect URI `https://<your host>/login/oauth2/code/google`.
 - On the first start with OAuth2 login, `/api/**` and `/allure/**` are closed to anonymous callers, unless you set
   `APP_SECURITY_REQUIRE_API_AUTH` yourself.
+- With OAuth2 login, every page also needs a login: `APP_SECURITY_REQUIRE_LOGIN` follows `APP_SECURITY_ENABLE_OAUTH2`.
+  A browser without a login goes to Google. Set `APP_SECURITY_REQUIRE_LOGIN=false` to keep the guest pages.
 
 OAuth2 login has no user service, allowlist or provisioning. Any account
 that completes login at the configured provider is treated as a signed-in non-guest user and gets
@@ -655,6 +657,8 @@ ALLURE_SERVER_BASE_URL=https://reports.example.com   # absolute links in generat
 - Behind a TLS proxy the server builds that URI from `X-Forwarded-Proto` and `X-Forwarded-Host`
   (`server.forward-headers-strategy: native`, trusted from private and loopback addresses only). If your proxy
   has a public address, set `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` to a regular expression for its address.
+- With OAuth2 on, every page needs a login (`APP_SECURITY_REQUIRE_LOGIN`, default: the value of
+  `APP_SECURITY_ENABLE_OAUTH2`). A browser without a login goes to Google. Set it to `false` to keep the guest pages.
 - Any Google account that completes the login gets the non-admin surface (upload, delete, API). Use an
   "Internal" OAuth consent screen (Google Workspace) to limit the login to your organisation.
 - The same variables work in the JVM images and in the native image (`Dockerfile.native`). The application
@@ -677,7 +681,8 @@ Defaults are the ones shipped in `src/main/resources/application.yaml`.
 
 | Property | Env var | Type | Default | Description |
 |---|---|---|---|---|
-| `server.port` | `PORT` | int | `8080` | HTTP port the server listens on. Change the container HEALTHCHECK too if you change it in Docker |
+| `server.port` | `PORT` | int | `8080` | HTTP port the server listens on. The container HEALTHCHECK does not use it |
+| `management.server.port` | `MANAGEMENT_SERVER_PORT` | int | `9090` | Port of the actuator (`/actuator/health`), apart from the public port. The container HEALTHCHECK and the Helm probes use it. Do not publish it. In the native image keep it different from `server.port` |
 | - | `JAVA_OPTS` | string | `-Xms256m -Xmx2048m` | JVM options used by the container entrypoint (`Dockerfile:51`). Not a Spring property |
 | `server.forward-headers-strategy` | `SERVER_FORWARD_HEADERS_STRATEGY` | string | `native` | Honour `X-Forwarded-Proto/-Host/-For` from a reverse proxy at a private or loopback address. Needed behind a TLS proxy for correct OAuth2 redirect URIs. `none` turns it off |
 
@@ -729,6 +734,7 @@ The settings of the run API and of the live report are in the table "Live report
 | `basic.auth.enable` | `BASIC_AUTH_ENABLE` | boolean | `false` | **DEPRECATED**, still honored. `true` = legacy lockdown: every request needs authentication, including `/api/**` and `/allure/**`, ignoring the require-api-auth toggle |
 | `app.security.require-api-auth` | `APP_SECURITY_REQUIRE_API_AUTH` | boolean | value of `app.security.enable-oauth2` | First-start seed for the `/api/**` and `/allure/**` gate. The runtime value lives in the database, flip it at `/app/admin/settings`. `false` = guest-readable |
 | `app.security.enable-oauth2` | `APP_SECURITY_ENABLE_OAUTH2` | boolean | `false` | Enable OAuth2 login with Google. Needs the two credentials below |
+| `app.security.require-login` | `APP_SECURITY_REQUIRE_LOGIN` | boolean | value of `app.security.enable-oauth2` | Every page, report and API call needs a signed-in user (no guest pages). Only the static files, `/actuator/health` and the login flow stay public. Read at start, not stored in the database |
 
 API tokens are minted per user at `/app/profile` and sent in the `X-API-Token` header. There is no
 environment variable for them.

@@ -68,10 +68,12 @@ COPY --from=build --chown=app:app /native/ /app/
 
 USER app
 ARG PORT=8080
+# Actuator port (management.server.port); the HEALTHCHECK probes it.
+EXPOSE 9090
 EXPOSE ${PORT}
 # A native executable accepts the memory options of the JVM (-Xmx, -Xms, -Xmn) on its command line.
 ENV JAVA_OPTS="-Xmx2048m"
 # No curl or wget in the image: bash sends the request through /dev/tcp.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9090 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
 ENTRYPOINT ["sh","-c","exec /app/allure-server $JAVA_OPTS"]
