@@ -32,6 +32,7 @@ for each dot (for example `ALLURE_SERVER_TOKEN`). The client is off when the URL
 | `allure.server.externalId` | none | Id of the CI build |
 | `allure.server.batch` | none | Id of this batch. Sent as `X-Allure-Batch` |
 | `allure.server.expectedBatches` | none | Number of batches of the build |
+| `allure.server.live` | `true` | Open the run with a live report. The server reads it only when the run is created, so the first client that opens the run decides. Environment variable `ALLURE_SERVER_LIVE` |
 | `allure.server.batchMillis` | `2000` | Time that the jar collects files for one zip |
 | `allure.server.batchBytes` | `5242880` | Size at which a zip is sent |
 | `allure.server.bigFileBytes` | `5242880` | Size above which a file goes alone with `PUT` |
@@ -42,7 +43,7 @@ for each dot (for example `ALLURE_SERVER_TOKEN`). The client is off when the URL
 
 The jar is also a command line tool: `java -jar allure-server-junit.jar <command>`. It needs Java 11 and no other
 file. The commands are `watch [--stop-file F]`, `sync`, `batch-done` and `complete [--wait N]`. The options are
-`--url`, `--token`, `--path`, `--external-id`, `--batch`, `--expected-batches`, `--dir` and `--fail-on-error`.
+`--url`, `--token`, `--path`, `--external-id`, `--batch`, `--expected-batches`, `--live true|false`, `--dir` and `--fail-on-error`.
 Exit code `0` is success (also for a server problem, unless `--fail-on-error`), `1` is a server problem with
 `--fail-on-error`, and `2` is a usage error. Run `--help` for the list. The root README describes each command.
 An example pipeline is in [docs/examples/bitbucket-pipelines.yml](../docs/examples/bitbucket-pipelines.yml).

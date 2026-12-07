@@ -84,6 +84,9 @@ final class ServerApi {
         if (config.expectedBatches != null && config.expectedBatches.matches("\\d{1,9}")) {
             json.append("\"expectedBatches\":").append(config.expectedBatches).append(',');
         }
+        if (config.live) {
+            json.append("\"live\":true,");
+        }
         if (json.charAt(json.length() - 1) == ',') {
             json.setLength(json.length() - 1);
         }

@@ -59,14 +59,41 @@ class AllureServerPluginTest {
             assertEquals(Set.of("b-result.json", "x-attachment.txt", "environment.properties"),
                 Set.copyOf(server.zipEntries()));
             assertEquals(3, server.zipEntries().size());
+            assertTrue(server.openBodies().get(0).contains("\"live\":true"), server.openBodies().toString());
             final List<String> requests = server.requests();
             assertTrue(requests.indexOf("POST /api/run/r1/batches/0/done") > requests.indexOf("POST /api/run/r1/files"),
                 requests.toString());
         }
     }
 
-    private GradleRunner runner(final String task) {
-        return GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath().withArguments(task);
+    @Test
+    void onlySelectedTestTasksAreHandled() throws IOException {
+        try (FakeServer server = new FakeServer()) {
+            // The testTasks line is in the allureServer block, which comes after the plugin is applied.
+            writeBuild(server.url(), "  testTasks = ['journeyCheck']\n");
+            Files.writeString(project.resolve("build.gradle"), "tasks.register('journeyCheck', Test) {\n"
+                + "  useJUnitPlatform()\n  testClassesDirs = sourceSets.test.output.classesDirs\n"
+                + "  classpath = sourceSets.test.runtimeClasspath\n}\n"
+                + "gradle.taskGraph.whenReady {\n"
+                + "  ['test', 'journeyCheck'].each { name ->\n"
+                + "    def t = tasks.getByName(name)\n"
+                + "    println 'CHECK ' + name + ' finalizers=' + t.finalizedBy.getDependencies(t)*.name\n"
+                + "    println 'CHECK ' + name + ' args=' + t.jvmArgumentProviders.collectMany { it.asArguments().toList() }"
+                + ".findAll { it.startsWith('-Dallure.server.url') || it.startsWith('-Dallure.server.live') }.size()\n"
+                + "  }\n}\n", java.nio.file.StandardOpenOption.APPEND);
+
+            final BuildResult result = runner("test", "journeyCheck", "--dry-run").build();
+
+            final String out = result.getOutput();
+            assertTrue(out.contains("CHECK journeyCheck finalizers=[allureBatchDone]"), out);
+            assertTrue(out.contains("CHECK journeyCheck args=2"), out);
+            assertTrue(out.contains("CHECK test finalizers=[]"), out);
+            assertTrue(out.contains("CHECK test args=0"), out);
+        }
+    }
+
+    private GradleRunner runner(final String... arguments) {
+        return GradleRunner.create().withProjectDir(project.toFile()).withPluginClasspath().withArguments(arguments);
     }
 
     private void writeBuild(final String url, final String extra) throws IOException {

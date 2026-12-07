@@ -28,6 +28,7 @@ final class ResultsWatcher {
     private final String externalId;
     private final String batch;
     private final Integer expectedBatches;
+    private final boolean live;
     private final ResultsSync sync;
     private final Set<String> known = new HashSet<>();
     private volatile boolean running;
@@ -35,13 +36,15 @@ final class ResultsWatcher {
     private String runId;
 
     ResultsWatcher(final RunClient client, final Path dir, final List<String> path, final String externalId,
-                   final String batch, final Integer expectedBatches, final ResultsSync sync) {
+                   final String batch, final Integer expectedBatches, final boolean live,
+                   final ResultsSync sync) {
         this.client = client;
         this.dir = dir;
         this.path = path;
         this.externalId = externalId;
         this.batch = batch;
         this.expectedBatches = expectedBatches;
+        this.live = live;
         this.sync = sync;
     }
 
@@ -94,7 +97,7 @@ final class ResultsWatcher {
 
     private synchronized void scan() throws InterruptedException {
         if (runId == null) {
-            final RunClient.Result open = client.openRun(path, externalId, batch, expectedBatches);
+            final RunClient.Result open = client.openRun(path, externalId, batch, expectedBatches, live);
             if (!open.ok()) {
                 LOG.log(System.Logger.Level.WARNING, "Allure server: watcher cannot open the run: " + open);
                 return;

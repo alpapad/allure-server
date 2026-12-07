@@ -14,9 +14,16 @@ import org.gradle.process.CommandLineArgumentProvider;
 public class AllureArgs implements CommandLineArgumentProvider {
 
     private final AllureServerExtension extension;
+    private final java.util.function.BooleanSupplier selected;
 
     public AllureArgs(final AllureServerExtension extension) {
+        this(extension, () -> true);
+    }
+
+    /** The task of this provider gets the arguments only when {@code selected} is true (see {@code testTasks}). */
+    public AllureArgs(final AllureServerExtension extension, final java.util.function.BooleanSupplier selected) {
         this.extension = extension;
+        this.selected = selected;
     }
 
     @Input
@@ -50,6 +57,11 @@ public class AllureArgs implements CommandLineArgumentProvider {
     }
 
     @Input
+    public boolean isLive() {
+        return extension.getLive().getOrElse(true);
+    }
+
+    @Input
     @Optional
     public String getResultsDirPath() {
         return extension.getResultsDir().isPresent()
@@ -70,7 +82,7 @@ public class AllureArgs implements CommandLineArgumentProvider {
     @Override
     public Iterable<String> asArguments() {
         final List<String> args = new ArrayList<>();
-        if (!extension.enabled()) {
+        if (!extension.enabled() || !selected.getAsBoolean()) {
             return args;
         }
         if (extension.getMode().get() == AllureServerExtension.Mode.WATCHER) {
@@ -88,6 +100,7 @@ public class AllureArgs implements CommandLineArgumentProvider {
         if (getExpectedBatches() != null) {
             args.add("-Dallure.server.expectedBatches=" + getExpectedBatches());
         }
+        args.add("-Dallure.server.live=" + isLive());
         if (getResultsDirPath() != null) {
             args.add("-Dallure.results.directory=" + getResultsDirPath());
         }

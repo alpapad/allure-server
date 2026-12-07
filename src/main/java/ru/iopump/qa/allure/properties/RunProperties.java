@@ -88,6 +88,16 @@ public class RunProperties {
         private int keepWarmIntervalSeconds = 30;
         /** Number of live versions that stay on the disk for each run. */
         private int keepVersions = 2;
+        /**
+         * A live version is deleted only when it is not among the newest {@code keep-versions} and it is older than
+         * this time, in minutes. A viewer that stays on an older version keeps its report.
+         */
+        private int keepMinutes = 15;
+        /**
+         * How a live version holds the attachments: {@code incremental} (the default; none is copied, they are
+         * served from the run storage) or {@code full} (each attachment is copied into the version zip).
+         */
+        private LiveMode mode = LiveMode.INCREMENTAL;
 
         /** Fails with a clear message when a value is not valid. */
         public void validate() {
@@ -98,6 +108,7 @@ public class RunProperties {
             require("keep-warm-window-minutes", keepWarmWindowMinutes);
             require("keep-warm-interval-seconds", keepWarmIntervalSeconds);
             require("keep-versions", keepVersions);
+            require("keep-minutes", keepMinutes);
         }
 
         private static void require(String name, int value) {

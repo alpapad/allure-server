@@ -27,13 +27,19 @@ final class ZipEntries {
      * @return the entry, or empty when the zip file, or the entry, does not exist or the zip file is corrupt
      */
     static Optional<ZipEntryResource> open(ZipHandleCache cache, Path zip, String entryName, String what) {
+        return open(cache, zip, entryName, entryName, what);
+    }
+
+    /** Same as above. The resource has {@code displayName} as its file name. */
+    static Optional<ZipEntryResource> open(ZipHandleCache cache, Path zip, String entryName, String displayName,
+                                           String what) {
         try (ZipHandleCache.Lease lease = cache.acquire(zip)) {
             final ZipEntry entry = lease.zip().getEntry(entryName);
             if (entry == null || entry.isDirectory()) {
                 return Optional.empty();
             }
             return Optional.of(new ZipEntryResource(cache, zip, entryName, entry.getSize(), entry.getCrc(),
-                lease.lastModifiedMillis()));
+                lease.lastModifiedMillis(), displayName));
         } catch (NoSuchFileException e) {
             return Optional.empty();
         } catch (IOException e) {

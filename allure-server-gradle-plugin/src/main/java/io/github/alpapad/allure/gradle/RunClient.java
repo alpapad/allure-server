@@ -80,16 +80,16 @@ final class RunClient {
 
     /** Opens or joins a run. */
     Result openRun(final List<String> path, final String externalId, final String batch,
-                   final Integer expectedBatches) {
+                   final Integer expectedBatches, final boolean live) {
         try {
-            return doOpenRun(path, externalId, batch, expectedBatches);
+            return doOpenRun(path, externalId, batch, expectedBatches, live);
         } catch (RuntimeException e) {
             return failure(e);
         }
     }
 
     private Result doOpenRun(final List<String> path, final String externalId, final String batch,
-                             final Integer expectedBatches) {
+                             final Integer expectedBatches, final boolean live) {
         final List<String> parts = new ArrayList<>();
         final List<String> segments = new ArrayList<>();
         for (String segment : path) {
@@ -108,6 +108,9 @@ final class RunClient {
         }
         if (expectedBatches != null) {
             parts.add("\"expectedBatches\":" + expectedBatches);
+        }
+        if (live) {
+            parts.add("\"live\":true");
         }
         final HttpRequest request = builder("/api/run", CALL_TIMEOUT, batch)
             .header("Content-Type", "application/json")

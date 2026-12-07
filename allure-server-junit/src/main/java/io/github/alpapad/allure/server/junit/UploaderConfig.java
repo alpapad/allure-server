@@ -25,6 +25,7 @@ public final class UploaderConfig {
     final String path;
     final String externalId;
     final String expectedBatches;
+    final boolean live;
     final Path resultsDir;
     final long batchMillis;
     final long batchBytes;
@@ -40,6 +41,7 @@ public final class UploaderConfig {
         this.path = blankToNull(b.path);
         this.externalId = blankToNull(b.externalId);
         this.expectedBatches = blankToNull(b.expectedBatches);
+        this.live = b.live;
         this.resultsDir = b.resultsDir;
         this.batchMillis = b.batchMillis;
         this.batchBytes = b.batchBytes;
@@ -63,6 +65,7 @@ public final class UploaderConfig {
             .path(read("allure.server.path"))
             .externalId(read("allure.server.externalId"))
             .expectedBatches(read("allure.server.expectedBatches"))
+            .live(!"false".equalsIgnoreCase(read("allure.server.live")))
             .enabled(!"false".equalsIgnoreCase(read("allure.server.enabled")))
             .batchMillis(readLong("allure.server.batchMillis", DEFAULT_BATCH_MILLIS))
             .batchBytes(readLong("allure.server.batchBytes", DEFAULT_BATCH_BYTES))
@@ -70,6 +73,11 @@ public final class UploaderConfig {
             .flushTimeoutSeconds((int) readLong("allure.server.flushTimeoutSeconds", DEFAULT_FLUSH_TIMEOUT_SECONDS))
             .resultsDir(resultsDirectory())
             .build();
+    }
+
+    /** True when the open request asks for a live report. */
+    public boolean live() {
+        return live;
     }
 
     /** False when the URL or the token is missing, or when {@code allure.server.enabled} is false. */
@@ -138,6 +146,7 @@ public final class UploaderConfig {
         private String path;
         private String externalId;
         private String expectedBatches;
+        private boolean live = true;
         private Path resultsDir = Path.of("allure-results").toAbsolutePath();
         private long batchMillis = DEFAULT_BATCH_MILLIS;
         private long batchBytes = DEFAULT_BATCH_BYTES;
@@ -178,6 +187,12 @@ public final class UploaderConfig {
 
         public Builder expectedBatches(final String value) {
             this.expectedBatches = value;
+            return this;
+        }
+
+        /** True (the default): the run is opened with a live report. The server reads it only at run creation. */
+        public Builder live(final boolean value) {
+            this.live = value;
             return this;
         }
 

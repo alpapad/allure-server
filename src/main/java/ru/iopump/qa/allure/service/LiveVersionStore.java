@@ -42,6 +42,23 @@ public final class LiveVersionStore {
 
     private final Path runsDir;
     private final ZipHandleCache cache = new ZipHandleCache(MAX_OPEN_FILES, MAX_OPEN_ENTRIES);
+    private final List<RemovalListener> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * Gets told when a version file is deleted. The live attachments use it to forget the map of a version. A
+     * listener must not throw and must not call back into the store.
+     */
+    interface RemovalListener {
+        /** One version of a run was deleted. */
+        void versionRemoved(UUID runId, int version);
+
+        /** All versions of a run were deleted. */
+        void runRemoved(UUID runId);
+    }
+
+    void addRemovalListener(RemovalListener listener) {
+        listeners.add(listener);
+    }
 
     @Autowired
     public LiveVersionStore(RunProperties properties) {
@@ -108,11 +125,25 @@ public final class LiveVersionStore {
 
     /** Deletes all version files except the newest {@code keep}. The open handles are closed first. */
     public void deleteOlder(UUID runId, int keep) {
+        deleteOlder(runId, keep, null);
+    }
+
+    /**
+     * Deletes each version file that is not among the newest {@code keep} and, when {@code notAfter} is not null,
+     * was last changed before {@code notAfter}. The open handles are closed first. A younger version stays, so a
+     * viewer on an older version keeps its report for a while.
+     */
+    public void deleteOlder(UUID runId, int keep, Instant notAfter) {
         final List<Integer> numbers = numbers(runId);
         for (int i = 0; i < numbers.size() - Math.max(keep, 1); i++) {
-            final Path zip = zipPath(runId, numbers.get(i));
+            final int number = numbers.get(i);
+            final Path zip = zipPath(runId, number);
+            if (notAfter != null && !isOlder(zip, notAfter)) {
+                continue;
+            }
             cache.invalidate(zip);
             deleteQuietly(zip);
+            listeners.forEach(l -> l.versionRemoved(runId, number));
         }
     }
 
@@ -121,6 +152,7 @@ public final class LiveVersionStore {
         final Path zip = zipPath(runId, n);
         cache.invalidate(zip);
         deleteQuietly(zip);
+        listeners.forEach(l -> l.versionRemoved(runId, n));
         removeDirIfEmpty(runId);
     }
 
@@ -139,6 +171,8 @@ public final class LiveVersionStore {
             removeDirIfEmpty(runId);
         } catch (RuntimeException e) {
             log.warn("Run {}: the live versions cannot be deleted: {}", runId, e.toString());
+        } finally {
+            listeners.forEach(l -> l.runRemoved(runId));
         }
     }
 

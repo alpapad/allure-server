@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -383,6 +384,14 @@ public class ZipSegmentRunFileStore implements RunFileStore {
 
     @Override
     public Materialized materialize(UUID runId, Path targetDir) {
+        return materialize(runId, targetDir, file -> true);
+    }
+
+    /** Number of leading bytes that a placeholder file takes from the content. */
+    static final int PLACEHOLDER_HEAD_BYTES = 1024;
+
+    @Override
+    public Materialized materialize(UUID runId, Path targetDir, Predicate<StoredFile> realCopy) {
         // The load takes the write lock. A read lock cannot be upgraded, so the load runs first.
         ensureLoaded(runId, counts -> {
         });
@@ -411,8 +420,15 @@ public class ZipSegmentRunFileStore implements RunFileStore {
                             throw new IOException("Entry name leaves the target folder: " + name);
                         }
                         Files.createDirectories(target.getParent());
-                        try (InputStream in = zip.getInputStream(requireEntry(zip, name, group.getKey()))) {
-                            bytes += Files.copy(in, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        final ZipEntry zipEntry = requireEntry(zip, name, group.getKey());
+                        final Entry meta = snapshot.get(name);
+                        final StoredFile stored = new StoredFile(name, meta.size(), meta.crc(), meta.seq(), meta.segment());
+                        try (InputStream in = zip.getInputStream(zipEntry)) {
+                            if (realCopy.test(stored)) {
+                                bytes += Files.copy(in, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                            } else {
+                                writePlaceholder(in, target, meta.size());
+                            }
                         }
                         files++;
                     }
@@ -426,6 +442,20 @@ public class ZipSegmentRunFileStore implements RunFileStore {
             throw new UncheckedIOException(e);
         } finally {
             lock.unlock();
+        }
+    }
+
+    /** Writes a sparse file of {@code size} bytes with the first bytes of the content. */
+    private static void writePlaceholder(InputStream in, Path target, long size) throws IOException {
+        final byte[] head = in.readNBytes((int) Math.min(PLACEHOLDER_HEAD_BYTES, size));
+        try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(target,
+            java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE,
+            java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)) {
+            channel.write(java.nio.ByteBuffer.wrap(head));
+            if (size > head.length) {
+                // A write of one byte at the end sets the size. The file system makes the gap sparse when it can.
+                channel.write(java.nio.ByteBuffer.wrap(new byte[1]), size - 1);
+            }
         }
     }
 

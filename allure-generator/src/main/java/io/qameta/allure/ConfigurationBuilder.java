@@ -280,6 +280,18 @@ public class ConfigurationBuilder {
     }
 
     /**
+     * Removes each extension that is an instance of the given type. The server uses it to build a configuration
+     * without the bundled {@code AttachmentsPlugin}.
+     *
+     * @param type the type of the extensions to remove
+     * @return the configuration builder
+     */
+    public ConfigurationBuilder withoutExtension(final Class<? extends Extension> type) {
+        this.extensions.removeIf(type::isInstance);
+        return this;
+    }
+
+    /**
      * With stable uids configuration builder. When the flag is true, the uid of a test result and of
      * an attachment is made from the result uuid and from the file name. The same results give the same uids.
      *

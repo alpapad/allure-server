@@ -17,6 +17,7 @@ final class FakeServer implements AutoCloseable {
 
     private final HttpServer server;
     private final List<String> requests = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> openBodies = Collections.synchronizedList(new ArrayList<>());
     private final List<String> zipEntries = Collections.synchronizedList(new ArrayList<>());
 
     FakeServer() throws IOException {
@@ -36,6 +37,13 @@ final class FakeServer implements AutoCloseable {
         }
     }
 
+    /** The bodies of the open-run requests ({@code POST /api/run}). */
+    List<String> openBodies() {
+        synchronized (openBodies) {
+            return new ArrayList<>(openBodies);
+        }
+    }
+
     /** Names of the zip entries of all archive requests. */
     List<String> zipEntries() {
         synchronized (zipEntries) {
@@ -49,6 +57,7 @@ final class FakeServer implements AutoCloseable {
         requests.add(exchange.getRequestMethod() + " " + path);
         String answer = "{}";
         if (path.equals("/api/run")) {
+            openBodies.add(new String(body, StandardCharsets.UTF_8));
             answer = "{\"runId\":\"r1\",\"liveUrl\":\"http://x/r1\",\"status\":\"OPEN\"}";
         } else if (path.endsWith("/files")) {
             final int before = zipEntries.size();

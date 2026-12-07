@@ -137,7 +137,7 @@ public abstract class LiveRenderTestBase extends RunApiTestSupport {
         public final AtomicInteger calls = new AtomicInteger();
 
         public void install(LiveReportGenerator generator) {
-            doAnswer(this::generate).when(generator).generate(any(), anyList(), anyMap());
+            doAnswer(this::generate).when(generator).generate(any(), anyList(), anyMap(), any());
         }
 
         private Path generate(InvocationOnMock invocation) throws Exception {

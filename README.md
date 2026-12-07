@@ -272,6 +272,9 @@ makes one final report at the end.
 - A build can have many batches (parallel CI steps). Each batch can push files with the header `X-Allure-Batch`.
 - The live report is at `/allure/runs/{runId}/`. A banner on the page shows the counts and a reload button.
   The server renders the live report only when a viewer asks for it.
+  In incremental mode (the default) a live version holds only the report JSON. The attachments come from the run
+  storage. A request for an attachment or a test case of a deleted live version is served from the newest version.
+  The final report is built in full at completion.
 - A run ends in one of three ways: all expected batches are done, an explicit `complete` call, or an idle timeout
   (1 hour without a call). The final report is a normal report, and it adds one point to the trend.
 - A file push to a COMPLETED or FAILED run re-opens it. The next completion makes a new report.
@@ -334,6 +337,8 @@ allureServer {
     externalId = '42'                          // default: BITBUCKET_BUILD_NUMBER, GITHUB_RUN_ID or CI_PIPELINE_ID
     batch = '0'                                // default: BITBUCKET_PARALLEL_STEP, else 0
     expectedBatches = 2                        // default: BITBUCKET_PARALLEL_STEP_COUNT
+    live = true                                // default true (env ALLURE_SERVER_LIVE): open the run with a live report
+    testTasks = ['journeyCheck']               // default: empty = all Test tasks; a name that matches no task is ignored
     resultsDir = layout.buildDirectory.dir('allure-results')
     // mode = io.github.alpapad.allure.gradle.AllureServerExtension.Mode.WATCHER  // default LISTENER; WATCHER is for tests that do not use JUnit
     failOnError = false                        // default false: a server problem never fails the build
@@ -346,7 +351,9 @@ allureServer {
 The plugin does nothing until the server URL, the token and the external id are all set. In `LISTENER` mode the token
 reaches the test JVMs in the environment variable `ALLURE_SERVER_TOKEN`. The tasks (group `allure server`) are
 `allureRunOpen`, `allureBatchDone` and `allureRunComplete`. Each `Test` task is finalized by `allureBatchDone`, which
-sends the missing files and batch done, also after a failed test. Run `allureRunComplete` in the last CI step.
+sends the missing files and batch done, also after a failed test. With `testTasks` set, the plugin handles only the
+`Test` tasks in the list (no argument, no finalizer, no hook for the others). `live` is read by the server only when
+the run is created, so the first client that opens the run decides. Run `allureRunComplete` in the last CI step.
 
 #### Command line tool (watcher)
 
@@ -363,7 +370,8 @@ and no other file: `java -jar allure-server-junit.jar <command>`.
 Options (default in brackets): `--url` (env `ALLURE_SERVER_URL`), `--token` (env `ALLURE_SERVER_TOKEN`),
 `--path` (required, for example `e2e/main`), `--external-id` (env `BITBUCKET_BUILD_NUMBER`, `GITHUB_RUN_ID` or
 `CI_PIPELINE_ID`), `--batch` (env `BITBUCKET_PARALLEL_STEP`, else `0`), `--expected-batches`
-(env `BITBUCKET_PARALLEL_STEP_COUNT`), `--dir` (`allure-results`), `--fail-on-error`. An option wins over the
+(env `BITBUCKET_PARALLEL_STEP_COUNT`), `--live true|false` (env `ALLURE_SERVER_LIVE`, default `true`),
+`--dir` (`allure-results`), `--fail-on-error`. An option wins over the
 environment.
 
 Exit codes: `0` for success, and also for a server problem, so a CI step does not fail because of the report
@@ -379,10 +387,20 @@ A complete example with parallel batches and a final complete step is in
 |---|---|---|---|---|
 | `allure.run.live.min-interval-seconds` | `ALLURE_RUN_LIVE_MIN_INTERVAL_SECONDS` | int | `30` | Shortest time between two live renders of one run |
 | `allure.run.live.viewer-window-seconds` | `ALLURE_RUN_LIVE_VIEWER_WINDOW_SECONDS` | int | `120` | A run is rendered only when a viewer asked in this window |
+| `allure.run.live.mode` | `ALLURE_RUN_LIVE_MODE` | `incremental` \| `full` | `incremental` | `incremental`: a live version holds only the report JSON and the attachments come from the run storage. `full`: each live version has a copy of each attachment |
+| `allure.run.live.keep-versions` | `ALLURE_RUN_LIVE_KEEP_VERSIONS` | int | `2` | Number of newest live versions that always stay |
+| `allure.run.live.keep-minutes` | `ALLURE_RUN_LIVE_KEEP_MINUTES` | int | `15` | Incremental mode only: an older live version is deleted only after this time, so a viewer on an old version keeps its report. The full mode deletes by count only (`keep-versions`) |
 | `allure.run.idle-timeout-minutes` | `ALLURE_RUN_IDLE_TIMEOUT_MINUTES` | int | `60` | A run with no call for this time completes by itself |
 | `allure.run.keep-failed-days` | `ALLURE_RUN_KEEP_FAILED_DAYS` | int | `7` | Days that a FAILED run stays before it expires |
 | `allure.run.keep-files-after-complete-days` | `ALLURE_RUN_KEEP_FILES_AFTER_COMPLETE_DAYS` | int | `7` | Days that the result files of a COMPLETED run stay |
 | `allure.run.row-retention-days` | `ALLURE_RUN_ROW_RETENTION_DAYS` | int | `90` | Days that the row of a finished run stays |
+
+Client settings for the live report:
+
+| System property (jar) | Env var | CLI option | Plugin property | Default | Description |
+|---|---|---|---|---|---|
+| `allure.server.live` | `ALLURE_SERVER_LIVE` | `--live` | `live` | `true` | Open the run with a live report. `false` sends no `live` field. The server reads it only when the run is created |
+| none | none | none | `testTasks` | empty (all `Test` tasks) | Names of the `Test` tasks that the plugin handles |
 
 #### Notes
 

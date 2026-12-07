@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.Callable;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.plugins.JavaPlugin;
@@ -43,11 +44,13 @@ public class AllureServerPlugin implements Plugin<Project> {
         });
 
         project.getTasks().withType(Test.class).configureEach(test -> {
-            test.getJvmArgumentProviders().add(new AllureArgs(ext));
+            // The list testTasks is read late (when the argument is made, when the graph is made and when the task
+            // runs), because the allureServer block can come after this code.
+            test.getJvmArgumentProviders().add(new AllureArgs(ext, () -> selected(ext, test)));
             test.usesService(watchers);
-            test.finalizedBy(batchDone);
+            test.finalizedBy((Callable<Object>) () -> selected(ext, test) ? List.of(batchDone) : List.of());
             test.doFirst(task -> {
-                if (!ext.enabled()) {
+                if (!ext.enabled() || !selected(ext, test)) {
                     return;
                 }
                 if (ext.getMode().get() == AllureServerExtension.Mode.LISTENER) {
@@ -64,6 +67,12 @@ public class AllureServerPlugin implements Plugin<Project> {
         });
     }
 
+    /** True when {@code testTasks} is empty (all tasks) or has the name of the task. */
+    static boolean selected(final AllureServerExtension ext, final Test test) {
+        final List<String> names = ext.getTestTasks().getOrElse(List.of());
+        return names.isEmpty() || names.contains(test.getName());
+    }
+
     private static ResultsWatcher newWatcher(final AllureServerExtension ext, final java.nio.file.Path temp,
                                              final Test test) {
         final String batch = ext.getBatch().getOrElse("0");
@@ -72,7 +81,7 @@ public class AllureServerPlugin implements Plugin<Project> {
             batch, temp, test.getLogger()::info, message -> test.getLogger().warn(message));
         return new ResultsWatcher(new RunClient(ext.getServerUrl().get(), ext.getToken().get()), dir,
             ext.getReportPath().getOrElse(List.of()), ext.getExternalId().get(), batch,
-            ext.getExpectedBatches().getOrNull(), sync);
+            ext.getExpectedBatches().getOrNull(), ext.getLive().getOrElse(true), sync);
     }
 
     private static void configureDefaults(final Project project, final AllureServerExtension ext,
@@ -85,6 +94,7 @@ public class AllureServerPlugin implements Plugin<Project> {
         ext.getBatch().convention(providers.environmentVariable("BITBUCKET_PARALLEL_STEP").orElse("0"));
         ext.getExpectedBatches().convention(providers.environmentVariable("BITBUCKET_PARALLEL_STEP_COUNT")
             .filter(v -> v.trim().matches("\\d{1,9}")).map(v -> Integer.valueOf(v.trim())));
+        ext.getLive().convention(!"false".equalsIgnoreCase(providers.environmentVariable("ALLURE_SERVER_LIVE").getOrElse("")));
         ext.getResultsDir().convention(project.getLayout().getBuildDirectory().dir("allure-results"));
         ext.getMode().convention(AllureServerExtension.Mode.LISTENER);
         ext.getFailOnError().convention(false);
@@ -102,6 +112,7 @@ public class AllureServerPlugin implements Plugin<Project> {
             task.getExternalId().set(ext.getExternalId());
             task.getBatch().set(ext.getBatch());
             task.getExpectedBatches().set(ext.getExpectedBatches());
+            task.getLive().set(ext.getLive());
             task.getResultsDir().set(ext.getResultsDir());
             task.getFailOnError().set(ext.getFailOnError());
             task.getCompleteWaitSeconds().set(ext.getCompleteWaitSeconds());

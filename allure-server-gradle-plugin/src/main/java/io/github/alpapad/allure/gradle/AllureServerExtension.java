@@ -33,6 +33,18 @@ public abstract class AllureServerExtension {
     /** Number of batches that the run waits for. Default: {@code BITBUCKET_PARALLEL_STEP_COUNT}. */
     public abstract Property<Integer> getExpectedBatches();
 
+    /**
+     * When true (the default), the run is opened with a live report. The server reads it only when the run is
+     * created. Environment variable {@code ALLURE_SERVER_LIVE}: the value {@code false} gives false.
+     */
+    public abstract Property<Boolean> getLive();
+
+    /**
+     * Names of the {@code Test} tasks that the plugin handles, for example {@code ['journeyCheck']}. Default: an empty
+     * list, which means all {@code Test} tasks. A name that matches no task is ignored.
+     */
+    public abstract ListProperty<String> getTestTasks();
+
     /** Folder of the Allure results. Default: {@code build/allure-results}. */
     public abstract DirectoryProperty getResultsDir();
 

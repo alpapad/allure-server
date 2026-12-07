@@ -35,6 +35,7 @@ class StubServerTest {
 
     private HttpServer server;
     private final Set<String> received = ConcurrentHashMap.newKeySet();
+    private final java.util.List<String> openBodies = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     private final Set<String> viaPut = ConcurrentHashMap.newKeySet();
 
     @BeforeEach
@@ -58,6 +59,7 @@ class StubServerTest {
         if (!"token".equals(exchange.getRequestHeaders().getFirst("X-API-Token"))) {
             status = 401;
         } else if (path.equals("/api/run")) {
+            openBodies.add(new String(body, StandardCharsets.UTF_8));
             status = 201;
             answer = "{\"runId\":\"" + RUN_ID + "\"}";
         } else if (path.startsWith("/api/run/" + RUN_ID + "/files/") && "PUT".equals(exchange.getRequestMethod())) {
@@ -111,6 +113,15 @@ class StubServerTest {
         assertEquals(4, expected.size());
         assertEquals(expected, new TreeSet<>(received));
         assertEquals(1, viaPut.size(), "only the big attachment goes by PUT");
+        assertTrue(openBodies.get(0).contains("\"live\":true"), "live is on by default: " + openBodies);
+
+        // live(false) sends no live field
+        openBodies.clear();
+        new ServerApi(UploaderConfig.builder()
+            .url("http://127.0.0.1:" + server.getAddress().getPort()).token("token")
+            .path("proj/main").externalId("build-2").live(false).build()).openRun();
+        assertEquals(1, openBodies.size());
+        assertTrue(!openBodies.get(0).contains("live"), openBodies.toString());
 
         final Path state;
         try (Stream<Path> files = Files.list(results)) {

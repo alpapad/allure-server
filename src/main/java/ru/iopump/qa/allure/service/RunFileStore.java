@@ -132,6 +132,13 @@ public interface RunFileStore {
     Materialized materialize(UUID runId, Path targetDir);
 
     /**
+     * Same as {@link #materialize(UUID, Path)}, but only the files for which {@code realCopy} is true get their
+     * content. Every other file is a placeholder: a file of the same size whose first 1024 bytes are the first
+     * bytes of the content. {@link Materialized#bytes()} counts the bytes of the real copies only.
+     */
+    Materialized materialize(UUID runId, Path targetDir, java.util.function.Predicate<StoredFile> realCopy);
+
+    /**
      * Number of commits since the manifest was loaded; 0 when it is not loaded. The call waits for the running
      * pushes (it takes the write lock for a moment), so a push that has passed its counter update is counted.
      */

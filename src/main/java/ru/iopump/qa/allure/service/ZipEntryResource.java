@@ -26,8 +26,19 @@ public final class ZipEntryResource extends AbstractResource {
     private final long size;
     private final long crc;
     private final long zipMtime;
+    private final String displayName;
 
     ZipEntryResource(ZipHandleCache cache, Path zip, String entryName, long size, long crc, long zipMtime) {
+        this(cache, zip, entryName, size, crc, zipMtime, entryName);
+    }
+
+    /**
+     * Same as the other constructor, but {@link #getFilename()} comes from {@code displayName}. The content type of
+     * a response comes from the file name, so a caller that serves an entry under another name gives that name.
+     */
+    ZipEntryResource(ZipHandleCache cache, Path zip, String entryName, long size, long crc, long zipMtime,
+                     String displayName) {
+        this.displayName = displayName;
         this.cache = cache;
         this.zip = zip;
         this.entryName = entryName;
@@ -68,7 +79,7 @@ public final class ZipEntryResource extends AbstractResource {
 
     @Override
     public String getFilename() {
-        return entryName.substring(entryName.lastIndexOf('/') + 1);
+        return displayName.substring(displayName.lastIndexOf('/') + 1);
     }
 
     @Override

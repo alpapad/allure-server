@@ -36,7 +36,7 @@ public final class AllureServerCli {
     private static final List<String> EXTERNAL_ID_VARIABLES =
         List.of("BITBUCKET_BUILD_NUMBER", "GITHUB_RUN_ID", "CI_PIPELINE_ID");
     private static final Set<String> VALUE_OPTIONS = Set.of("--url", "--token", "--path", "--external-id",
-        "--batch", "--expected-batches", "--dir", "--stop-file", "--wait");
+        "--batch", "--expected-batches", "--live", "--dir", "--stop-file", "--wait");
     private static final Set<String> FLAG_OPTIONS = Set.of("--fail-on-error");
 
     private AllureServerCli() {
@@ -344,8 +344,15 @@ public final class AllureServerCli {
         if (expected != null && !expected.matches("\\d{1,9}")) {
             throw new UsageException("--expected-batches needs a number");
         }
+        final String liveValue = first(options.value("--live"), env.apply("ALLURE_SERVER_LIVE"));
+        if (options.value("--live") != null && !"true".equalsIgnoreCase(liveValue)
+            && !"false".equalsIgnoreCase(liveValue)) {
+            throw new UsageException("--live needs true or false");
+        }
+        // An unknown value of the variable means true, as in UploaderConfig.
+        final boolean live = !"false".equalsIgnoreCase(liveValue);
         final String dir = first(options.value("--dir"), "allure-results");
-        return new Settings(url, token, path, externalId, batch, expected, Path.of(dir).toAbsolutePath(),
+        return new Settings(url, token, path, externalId, batch, expected, live, Path.of(dir).toAbsolutePath(),
             options.flag("--fail-on-error"));
     }
 
@@ -381,6 +388,8 @@ public final class AllureServerCli {
         stream.println("  --external-id ID          id of the CI build [BITBUCKET_BUILD_NUMBER, GITHUB_RUN_ID, CI_PIPELINE_ID]");
         stream.println("  --batch ID                batch id [BITBUCKET_PARALLEL_STEP, else 0]");
         stream.println("  --expected-batches N      number of batches [BITBUCKET_PARALLEL_STEP_COUNT]");
+        stream.println("  --live true|false         open the run with a live report [ALLURE_SERVER_LIVE, else true]");
+        stream.println("                            the server reads it only when the run is created");
         stream.println("  --dir DIR                 results folder [allure-results]");
         stream.println("  --fail-on-error           exit 1 when the server call fails. Without it the exit code is 0");
         stream.println();
@@ -422,17 +431,20 @@ public final class AllureServerCli {
         private final String externalId;
         private final String batch;
         private final String expectedBatches;
+        private final boolean live;
         private final Path dir;
         private final boolean failOnError;
 
         Settings(final String url, final String token, final String path, final String externalId,
-                 final String batch, final String expectedBatches, final Path dir, final boolean failOnError) {
+                 final String batch, final String expectedBatches, final boolean live, final Path dir,
+                 final boolean failOnError) {
             this.url = url;
             this.token = token;
             this.path = path;
             this.externalId = externalId;
             this.batch = batch;
             this.expectedBatches = expectedBatches;
+            this.live = live;
             this.dir = dir;
             this.failOnError = failOnError;
         }
@@ -441,7 +453,7 @@ public final class AllureServerCli {
         UploaderConfig config() {
             return UploaderConfig.builder()
                 .url(url).token(token).path(path).externalId(externalId).batch(batch)
-                .expectedBatches(expectedBatches).resultsDir(dir).build();
+                .expectedBatches(expectedBatches).live(live).resultsDir(dir).build();
         }
     }
 }

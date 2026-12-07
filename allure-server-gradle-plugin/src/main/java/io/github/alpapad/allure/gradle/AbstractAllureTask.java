@@ -40,6 +40,9 @@ public abstract class AbstractAllureTask extends DefaultTask {
     @Optional
     public abstract Property<Integer> getExpectedBatches();
 
+    @Input
+    public abstract Property<Boolean> getLive();
+
     @Internal
     public abstract DirectoryProperty getResultsDir();
 
@@ -78,7 +81,7 @@ public abstract class AbstractAllureTask extends DefaultTask {
         final RunClient.Result result;
         try {
             result = client.openRun(path, getExternalId().get(), getBatch().getOrNull(),
-                getExpectedBatches().getOrNull());
+                getExpectedBatches().getOrNull(), getLive().getOrElse(true));
         } catch (RuntimeException e) {
             problem("cannot open the run: " + e);
             return null;

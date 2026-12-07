@@ -11,6 +11,7 @@ import ru.iopump.qa.allure.entity.RunEntity;
 import ru.iopump.qa.allure.entity.RunStatus;
 import ru.iopump.qa.allure.helper.LiveReportGenerator;
 import ru.iopump.qa.allure.properties.AllureProperties;
+import ru.iopump.qa.allure.properties.LiveMode;
 import ru.iopump.qa.allure.properties.RunProperties;
 import ru.iopump.qa.allure.repo.JpaReportRepository;
 import ru.iopump.qa.allure.repo.RunRepository;
@@ -254,10 +255,20 @@ public class LiveRenderService {
             startNanos = System.nanoTime();
             versions.sweepTmp(runId);
             n = Math.max(run.getLiveVersion(), versions.highestNumber(runId)) + 1;
-            ensureDiskSpace(run.getByteCount());
+            // The mode is read at each render.
+            final LiveMode mode = properties.getLive().getMode();
+            final boolean incremental = mode == LiveMode.INCREMENTAL;
             Files.createDirectories(properties.getTmpDir());
             dir = Files.createTempDirectory(properties.getTmpDir(), "live-" + runId + "-");
-            store.materialize(runId, dir);
+            if (incremental) {
+                // Placeholders take no disk space on most file systems. Only the real copies count.
+                ensureDiskSpace(0);
+                final RunFileStore.Materialized copied = store.materialize(runId, dir, LiveRenderService::isRealCopy);
+                ensureDiskSpace(copied.bytes());
+            } else {
+                ensureDiskSpace(run.getByteCount());
+                store.materialize(runId, dir);
+            }
 
             final RunEntity fresh = runs.findById(runId).orElse(run);
             final long results = countResults(dir);
@@ -271,7 +282,7 @@ public class LiveRenderService {
             log.info("Run {}: live render of version {} starts, {} results", runId, n, results);
             versions.ensureDir(runId);
             final Path zip = versions.zipPath(runId, n);
-            generator.generate(zip, dirs, Map.of(LIVE_RUN_FILE, liveRunJson(runId, n, results, t0)));
+            generator.generate(zip, dirs, Map.of(LIVE_RUN_FILE, liveRunJson(runId, n, results, t0)), mode);
             if (!Files.isRegularFile(zip)) {
                 throw new IllegalStateException("the live generator made no zip file");
             }
@@ -284,7 +295,11 @@ public class LiveRenderService {
             final long ms = elapsedMillis(startNanos);
             if (runs.publishLive(runId, n, t0, ms, results, lastLook) == 1) {
                 published = true;
-                versions.deleteOlder(runId, properties.getLive().getKeepVersions());
+                final RunProperties.Live liveProps = properties.getLive();
+                // Age retention is for the incremental mode only. In the full mode a viewer on a deleted version
+                // is served from the newest version (the fallback), so the count bound is enough.
+                versions.deleteOlder(runId, liveProps.getKeepVersions(),
+                    incremental ? clock.instant().minus(Duration.ofMinutes(liveProps.getKeepMinutes())) : null);
                 log.info("Run {}: live version {} is published, {} results, {} ms", runId, n, results, ms);
             } else {
                 log.warn("Run {}: the publish of the live version {} changed nothing, the version is deleted", runId, n);
@@ -307,6 +322,22 @@ public class LiveRenderService {
                 deleteTree(historyDir);
             }
         }
+    }
+
+    private static final Set<String> GLOBAL_FILES = Set.of("categories.json", "executor.json", "ci-executor.json");
+    private static final List<String> READ_SUFFIXES = List.of("-result.json", "-container.json", "-testsuite.json", ".xml", ".properties");
+
+    /**
+     * Incremental mode: true for a file that the generator reads in full: the results, the containers, the XML and
+     * properties files, the global files, and each file in a folder (for example {@code history/}). Every other file
+     * (an attachment) is a placeholder. The generator reads only the size and the first 1024 bytes of an attachment.
+     * The measurement (W15) showed that a size rule (copy small files) costs the gain: the attachments of a real run
+     * are small, and the copy of many small files is the cost.
+     */
+    public static boolean isRealCopy(RunFileStore.StoredFile file) {
+        final String name = file.name();
+        return GLOBAL_FILES.contains(name) || name.indexOf('/') >= 0
+            || READ_SUFFIXES.stream().anyMatch(name::endsWith);
     }
 
     /** A failed render keeps the old version. It counts for the interval (live_attempted_at), so the failure is not repeated at once. The run stays dirty. */
