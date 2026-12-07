@@ -116,7 +116,7 @@ springdoc:
 #   support.old.format: false
 #   date.format: "yy/MM/dd HH:mm:ss"
 allure:
-  title: "BrewCode | Allure Report"
+  title: "Monnett Reporting"
   # FROM URL: https://avatars.githubusercontent.com/u/16944358?v=4
   # FROM FILE: file:/images/logo.png
   logo: ""

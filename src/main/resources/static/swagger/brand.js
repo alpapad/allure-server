@@ -1,6 +1,6 @@
-/* Brew.QA Swagger UI branding.
+/* Monnett Reporting Swagger UI branding.
    (a) Pre-paint theme selection — sync with main site's localStorage key.
-   (b) Replace the Swagger topbar logo with the Brew.QA badge + wordmark once
+   (b) Replace the Swagger topbar logo with the Monnett badge + wordmark once
        Swagger UI finishes mounting. Disconnects observer after first swap. */
 (function () {
   try {
@@ -20,11 +20,10 @@
   var iconHref = (iconLink && iconLink.getAttribute('href')) || '/icon.svg';
 
   var BRAND_HTML =
-    '<a href="/" class="brew-logo" aria-label="Brew.QA home">' +
+    '<a href="/" class="brew-logo" aria-label="Monnett Reporting home">' +
       '<img class="brew-logo__badge" src="' + iconHref + '" alt="" aria-hidden="true">' +
-      '<span class="brew-logo__wordmark">Brew' +
-        '<span class="brew-logo__dot">.</span>' +
-        '<span class="brew-logo__accent">QA</span>' +
+      '<span class="brew-logo__wordmark">Monnett ' +
+        '<span class="brew-logo__accent">Reporting</span>' +
       '</span>' +
     '</a>';
 
@@ -41,7 +40,7 @@
   }
 
   function start() {
-    document.title = 'API — Brew Reporting';
+    document.title = 'API — Monnett Reporting';
     if (rebrand(document)) return;
     var observer = new MutationObserver(function () {
       if (rebrand(document)) {

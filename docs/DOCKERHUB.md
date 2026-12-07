@@ -289,7 +289,7 @@ the Spring relaxed-binding form: uppercase, dots and dashes become underscores
 | `allure.history.keep-builds` | `ALLURE_HISTORY_KEEP_BUILDS` | int | `50` | Builds kept for each `path` in the history of the database (trend and test history). The report shows the last 20 |
 | `allure.date-format` | `ALLURE_DATE_FORMAT` | string | `yy/MM/dd HH:mm:ss` | Timestamp format in listings and the Web UI |
 | `allure.server-base-url` | `ALLURE_SERVER_BASE_URL` | string | empty | Absolute base URL used in generated links. Set it when the server sits behind a proxy. Keep the trailing `/`. Empty = infer from the request |
-| `allure.title` | `ALLURE_TITLE` | string | `BrewCode \| Allure Report` | Page/browser title |
+| `allure.title` | `ALLURE_TITLE` | string | `Monnett Reporting` | Page/browser title |
 | `allure.logo` | `ALLURE_LOGO` | string | empty | Logo resource. Accepts an `https://` URL or `file:/images/logo.png` inside the container |
 
 ### Upload limits

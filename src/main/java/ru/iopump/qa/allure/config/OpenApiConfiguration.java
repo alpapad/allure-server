@@ -25,7 +25,7 @@ public class OpenApiConfiguration {
     public OpenAPI allureServerOpenApi() {
         return new OpenAPI()
             .info(new Info()
-                .title("Allure Server API")
+                .title("Monnett Reporting API")
                 .description("REST API to upload allure-results and generate allure reports")
                 .version("v1"))
             .components(new Components()

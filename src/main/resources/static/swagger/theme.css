@@ -1,5 +1,5 @@
 /* =========================================================================
-   Swagger UI — Brew.QA theme overlay.
+   Swagger UI — Monnett Reporting theme overlay.
    Token block is the SINGLE source of hex values. Everything below uses
    rgb(var(--token)) / rgb(var(--token) / <alpha>). Keep in lockstep with
    src/main/frontend/input.css.
@@ -165,15 +165,13 @@ a.brew-logo {
   white-space: nowrap !important;
 }
 .swagger-ui .topbar .brew-logo__wordmark > span,
-.swagger-ui .topbar .brew-logo__dot,
 .swagger-ui .topbar .brew-logo__accent {
   display: inline !important;
   padding: 0 !important;
   margin: 0 !important;
   letter-spacing: normal !important;
 }
-.swagger-ui .topbar .brew-logo__dot { color: rgb(var(--brand)) !important; }
-.swagger-ui .topbar .brew-logo__accent { color: rgb(var(--brand)) !important; }
+.swagger-ui .topbar .brew-logo__accent { color: rgb(var(--text-muted)) !important; font-weight: 500 !important; }
 
 /* ---------- Info block ---------- */
 .swagger-ui .info { margin: 2rem 0; }

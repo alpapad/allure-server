@@ -14,7 +14,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${title} — Brew Reporting</title>
+    <title>${title} — Monnett Reporting</title>
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" type="image/svg+xml" href="/icon.svg">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -49,7 +49,7 @@
         <a href="/" class="flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-primary rounded">
           <%-- Monnett logo mark, round like the avatar in monnett-admin. The SVG carries its own colours. --%>
           <img src="/icon.svg" alt="" aria-hidden="true" class="h-9 w-9 rounded-full">
-          <span class="font-semibold text-base tracking-tight text-text">Brew<span class="text-brand">.</span><span class="text-brand">QA</span></span>
+          <span class="font-semibold text-base tracking-tight text-text">Monnett <span class="text-text-muted font-medium">Reporting</span></span>
         </a>
         <span class="mx-1 h-5 w-px bg-border-subtle" aria-hidden="true"></span>
         <nav class="flex gap-1 text-sm" aria-label="Primary">
@@ -97,7 +97,7 @@
     <footer class="mt-auto border-t border-border-subtle bg-bg-elevated">
       <div class="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-sm text-text-muted">
         <div class="flex items-center gap-2">
-          <span class="font-semibold text-text">Brew<span class="text-brand">.</span><span class="text-brand">QA</span></span>
+          <span class="font-semibold text-text">Monnett Reporting</span>
           <span class="text-border">·</span>
           <span>© 2026</span>
         </div>
@@ -106,8 +106,6 @@
              class="hover:text-primary transition-colors">Allure Server on GitHub ↗</a>
           <a href="https://brewcode.app" target="_blank" rel="noopener"
              class="hover:text-primary transition-colors">BrewCode ↗</a>
-          <a href="#" aria-disabled="true" title="Coming soon"
-             class="text-border cursor-not-allowed">BrewQA (soon)</a>
         </nav>
       </div>
     </footer>

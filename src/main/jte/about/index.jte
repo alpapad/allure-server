@@ -23,9 +23,9 @@
     content = @`
         <article class="space-y-6">
             <header>
-                <h1 class="text-3xl font-bold text-text">About Allure Server</h1>
+                <h1 class="text-3xl font-bold text-text">About Monnett Reporting</h1>
                 <p class="mt-2 text-text-muted">
-                    Allure Server stores, aggregates and serves
+                    Monnett Reporting is a fork of Allure Server. Allure Server stores, aggregates and serves
                     <a href="https://allurereport.org" target="_blank" rel="noopener"
                        class="text-primary hover:underline">Allure 2</a>
                     test results and reports. Upload your <code class="rounded bg-surface px-1 font-mono text-primary">allure-results.zip</code>
@@ -33,6 +33,22 @@
                     (e.g. <code class="rounded bg-surface px-1 font-mono text-primary">branch/job</code>).
                 </p>
             </header>
+
+            <section class="card p-5">
+                <h2 class="mb-3 text-lg font-semibold text-text">A fork for Monnett</h2>
+                <p class="text-sm text-text-muted">
+                    This server is a fork of
+                    <a href="https://github.com/kochetkov-ma/allure-server" target="_blank" rel="noopener"
+                       class="text-primary hover:underline">Allure Server</a>
+                    by Maksim Kochetkov. We adapted it to work with Monnett and for Monnett's needs: the Monnett
+                    look, incremental runs with a live report while the tests run, a JUnit client jar and a
+                    Gradle plugin.
+                </p>
+                <p class="mt-2 text-sm text-text-muted">
+                    Most of the work is his. The original project, its Docker image and its author are
+                    credited below, with their original links.
+                </p>
+            </section>
 
             <section class="card p-5">
                 <h2 class="mb-4 flex items-center gap-2 text-lg font-semibold text-text">
@@ -77,7 +93,7 @@
                             <path fill-rule="evenodd" clip-rule="evenodd" d="M12 .296C5.37.296 0 5.667 0 12.297c0 5.302 3.438 9.8 8.205 11.387.6.11.82-.26.82-.577 0-.285-.011-1.04-.017-2.04-3.338.726-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.757-1.333-1.757-1.09-.745.082-.729.082-.729 1.205.085 1.838 1.237 1.838 1.237 1.07 1.835 2.809 1.305 3.495.998.108-.776.42-1.306.763-1.606-2.665-.305-5.467-1.334-5.467-5.933 0-1.31.468-2.382 1.236-3.222-.124-.303-.536-1.524.116-3.176 0 0 1.008-.323 3.3 1.23a11.5 11.5 0 013.003-.404c1.02.005 2.047.138 3.006.404 2.29-1.553 3.296-1.23 3.296-1.23.655 1.652.243 2.873.12 3.176.77.84 1.235 1.911 1.235 3.222 0 4.61-2.807 5.625-5.48 5.923.431.372.814 1.102.814 2.222 0 1.604-.015 2.898-.015 3.293 0 .32.216.694.825.576C20.565 22.092 24 17.594 24 12.297 24 5.667 18.627.296 12 .296z"/>
                         </svg>
                         <div>
-                            <div class="font-medium text-text-muted">GitHub</div>
+                            <div class="font-medium text-text-muted">GitHub (original project)</div>
                             <a href="https://github.com/kochetkov-ma/allure-server" target="_blank" rel="noopener"
                                class="text-primary hover:underline">github.com/kochetkov-ma/allure-server ↗</a>
                         </div>
@@ -97,7 +113,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
                         </svg>
                         <div>
-                            <div class="font-medium text-text-muted">Author</div>
+                            <div class="font-medium text-text-muted">Original author</div>
                             <div class="text-text">
                                 Maksim Kochetkov
                                 (<a href="https://github.com/kochetkov-ma" target="_blank" rel="noopener"
@@ -140,7 +156,7 @@
                     API documentation
                 </h2>
                 <p class="text-sm text-text-muted">
-                    Every endpoint exposed by Allure Server is described with OpenAPI. Browse, try and
+                    Every endpoint of the server is described with OpenAPI. Browse, try and
                     copy <code class="rounded bg-surface px-1 font-mono text-primary">curl</code> commands from Swagger UI:
                 </p>
                 <p class="mt-3">

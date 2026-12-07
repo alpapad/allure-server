@@ -16,7 +16,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.regex.Matcher;
 
 /**
- * Spring-owned, stateless collaborator that applies Brew.QA branding (favicon, sidebar logo, home
+ * Spring-owned, stateless collaborator that applies Monnett Reporting branding (favicon, sidebar logo, home
  * link) to a single generated Allure report directory.
  *
  * <p>The service is used only by the upload of a built report. A generated report gets its branding
@@ -73,7 +73,7 @@ public final class BrandingService {
             String patched = html.replaceFirst("(?i)</head>", Matcher.quoteReplacement(HEAD_INJECTION));
             Files.writeString(indexHtml, patched, StandardCharsets.UTF_8);
         }
-        log.info("Brew.QA branding applied to {}", reportDirectory);
+        log.info("Monnett Reporting branding applied to {}", reportDirectory);
     }
 
     private static void copyResource(String classpathLocation, Path target) throws IOException {

@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 
 /**
- * Injects Brew.QA branding (favicon, theme CSS, theme-bootstrap and brand JS) into the Swagger UI
+ * Injects Monnett Reporting branding (favicon, theme CSS, theme-bootstrap and brand JS) into the Swagger UI
  * {@code index.html} responses. Buffers the upstream response with Spring's
  * {@link ContentCachingResponseWrapper}, rewrites the HTML {@code <head>}/{@code <body>}, and flushes
  * the patched bytes with a corrected {@code Content-Length}. Non-HTML or empty bodies (redirects,

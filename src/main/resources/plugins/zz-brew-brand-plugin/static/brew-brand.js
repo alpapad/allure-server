@@ -1,4 +1,4 @@
-/* Brew.QA branding — injects logo into Allure sidebar. Idempotent. */
+/* Monnett Reporting branding — injects logo into Allure sidebar. Idempotent. */
 (function () {
   // The icon is next to this script. currentScript is null after the script ran, so read it once here.
   var iconUrl = new URL('favicon.svg', document.currentScript && document.currentScript.src || document.baseURI).href;
@@ -9,7 +9,7 @@
     var a = document.createElement('a');
     a.className = MARKER;
     a.href = HOME_URL;
-    a.setAttribute('aria-label', 'Brew.QA home');
+    a.setAttribute('aria-label', 'Monnett Reporting home');
 
     // Badge = canonical mark image. The report zip has favicon.svg in the folder of this script.
     var badge = document.createElement('img');
@@ -20,16 +20,7 @@
 
     var word = document.createElement('span');
     word.className = 'brew-brand-word';
-    var brew = document.createTextNode('Brew');
-    var dot = document.createElement('span');
-    dot.className = 'brew-dot';
-    dot.textContent = '.';
-    var qa = document.createElement('span');
-    qa.className = 'brew-qa';
-    qa.textContent = 'QA';
-    word.appendChild(brew);
-    word.appendChild(dot);
-    word.appendChild(qa);
+    word.textContent = 'Monnett Reporting';
 
     a.appendChild(badge);
     a.appendChild(word);

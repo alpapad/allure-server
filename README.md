@@ -580,7 +580,7 @@ void test() {}
 Enable in `application.yaml`
 ```yaml
 allure:
-    title: "BrewCode | Allure Report"
+    title: "Monnett Reporting"
     # FROM URL: https://avatars.githubusercontent.com/u/16944358?v=4
     # FROM FILE: file:/images/logo.png
     logo: "https://avatars.githubusercontent.com/u/16944358?v=4" # or file:/images/logo.png
@@ -590,7 +590,7 @@ OR in `docker-compose.yaml`
 ```yaml
     environment:
         ALLURE_LOGO: "https://avatars.githubusercontent.com/u/16944358?v=4"
-        ALLURE_TITLE: "BrewCode | Allure Report"
+        ALLURE_TITLE: "Monnett Reporting"
 ```
 > For using image from file you should put it into the container by volume
 > 
@@ -675,7 +675,7 @@ Defaults are the ones shipped in `src/main/resources/application.yaml`.
 | `allure.history.keep-builds` | `ALLURE_HISTORY_KEEP_BUILDS` | int | `50` | Builds kept for each `path` in the history of the database (trend and test history). The report shows the last 20 |
 | `allure.date-format` | `ALLURE_DATE_FORMAT` | string | `yy/MM/dd HH:mm:ss` | Timestamp format in listings and the Web UI |
 | `allure.server-base-url` | `ALLURE_SERVER_BASE_URL` | string | empty | Absolute base URL used in generated links. Set it when the server sits behind a proxy. Keep the trailing `/`. Empty = infer from the request |
-| `allure.title` | `ALLURE_TITLE` | string | `BrewCode \| Allure Report` | Page/browser title |
+| `allure.title` | `ALLURE_TITLE` | string | `Monnett Reporting` | Page/browser title |
 | `allure.logo` | `ALLURE_LOGO` | string | empty | Logo resource. Accepts an `https://` URL or `file:/images/logo.png` inside the container |
 
 #### Incremental runs
