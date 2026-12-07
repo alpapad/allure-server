@@ -1,3 +1,5 @@
+// Modified by allure-server: Monnett Reporting theme tokens and fonts.
+@import "./theme.scss";
 @import "../../../node_modules/normalize-css/normalize.css";
 @import "../../../node_modules/highlight.js/styles/github-gist.css";
 @import "./rtl.scss";
@@ -18,7 +20,9 @@
 
 body {
   color: $text-color;
-  font-family: Helvetica, Arial, sans-serif;
+  background: $body-bg;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 * {

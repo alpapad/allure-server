@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import ru.iopump.qa.allure.helper.plugin.AllurePluginLoader;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -80,11 +81,18 @@ class GoldenReportTest {
         }
     }
 
+    /**
+     * The web app of the fork has the Monnett Reporting look (allure-generator/src/main/javascript), so its
+     * files differ from upstream. The report must ship the files that the fork built.
+     */
     @Test
-    void webAssetsAreEqualByteForByte() throws IOException {
+    void webAssetsAreTheFilesOfTheFork() throws IOException {
         for (String asset : WEB_ASSETS) {
-            assertThat(Files.readAllBytes(forkReport.resolve(asset)))
-                .as(asset).isEqualTo(Files.readAllBytes(upstreamReport.resolve(asset)));
+            try (InputStream built = GoldenReportTest.class.getResourceAsStream("/" + asset)) {
+                assertThat(built).as(asset + " in the generator resources").isNotNull();
+                assertThat(Files.readAllBytes(forkReport.resolve(asset))).as(asset).isEqualTo(built.readAllBytes());
+            }
+            assertThat(upstreamReport.resolve(asset)).as("upstream " + asset).isRegularFile();
         }
     }
 

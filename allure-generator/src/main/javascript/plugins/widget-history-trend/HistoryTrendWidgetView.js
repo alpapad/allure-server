@@ -1,3 +1,4 @@
+// Modified by allure-server: the status colours come from theme.scss.
 import "./styles.scss";
 import { View } from "backbone.marionette";
 import { scaleOrdinal } from "d3-scale";
@@ -20,7 +21,13 @@ class HistoryTrendWidgetView extends View {
         model: this.model,
         hideLines: true,
         hidePoints: true,
-        colors: scaleOrdinal(["#fd5a3e", "#ffd050", "#97cc64", "#aaa", "#d35ebe"]).domain(values),
+        colors: scaleOrdinal([
+          "rgb(var(--status-failed))",
+          "rgb(var(--status-broken))",
+          "rgb(var(--status-passed))",
+          "rgb(var(--status-skipped))",
+          "rgb(var(--status-unknown))",
+        ]).domain(values),
         keys: values,
       }),
     );

@@ -10,6 +10,23 @@
 <html dir="ltr" lang="${reportLanguage!"en"}">
 <head>
     <meta charset="utf-8">
+    <#-- Modified by allure-server: the theme of the Monnett Reporting server (dark or light) before the first paint. -->
+    <script>
+        (function () {
+            var root = document.documentElement;
+            root.setAttribute('data-monnett-ui', '1');
+            try {
+                var saved = localStorage.getItem('allure-server-theme');
+                var system = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+                root.dataset.theme = saved || system;
+            } catch (e) {
+                root.dataset.theme = 'dark';
+            }
+            if (!/^https?:$/.test(location.protocol)) {
+                root.setAttribute('data-server-bar', 'off');
+            }
+        })();
+    </script>
     <title>${reportName!"Allure Report"}</title>
     <link rel="icon" href="${faviconUrl}">
     <#list stylesUrls as styleUrl>

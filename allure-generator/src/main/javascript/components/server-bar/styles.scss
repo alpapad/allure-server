@@ -1,0 +1,131 @@
+// Added by allure-server: the top bar of the Monnett Reporting server (layout/main.jte of the server).
+.server-bar {
+  flex: 0 0 var(--server-bar-height);
+  height: var(--server-bar-height);
+  background: rgb(var(--bg-elevated) / 0.95);
+  border-bottom: 1px solid rgb(var(--border-subtle));
+  backdrop-filter: blur(8px);
+  position: relative;
+  z-index: 40;
+
+  &__inner {
+    height: 100%;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  &__home {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    border-radius: 4px;
+    &:focus-visible {
+      outline: 2px solid rgb(var(--primary));
+      outline-offset: 2px;
+    }
+  }
+
+  &__logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: block;
+  }
+
+  &__word {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: rgb(var(--text));
+    white-space: nowrap;
+  }
+
+  &__word-muted {
+    font-weight: 500;
+    color: rgb(var(--text-muted));
+  }
+
+  &__divider {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: rgb(var(--border-subtle));
+  }
+
+  &__nav {
+    display: flex;
+    gap: 4px;
+    font-size: 14px;
+  }
+
+  &__link {
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    color: rgb(var(--text-muted));
+    text-decoration: none;
+    transition:
+      color 0.15s,
+      background-color 0.15s;
+    &:hover {
+      color: rgb(var(--text));
+      background: rgb(var(--surface));
+    }
+    &_active {
+      color: rgb(var(--primary));
+      background: rgb(var(--surface));
+      font-weight: 600;
+    }
+  }
+
+  &__actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__theme {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgb(var(--border-subtle));
+    background: transparent;
+    color: rgb(var(--text-muted));
+    cursor: pointer;
+    transition:
+      color 0.15s,
+      border-color 0.15s;
+    &:hover {
+      color: rgb(var(--primary));
+      border-color: rgb(var(--primary));
+    }
+  }
+
+  &__icon {
+    width: 16px;
+    height: 16px;
+    &_sun {
+      display: none;
+    }
+    [data-theme="light"] &_moon {
+      display: none;
+    }
+    [data-theme="light"] &_sun {
+      display: block;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .server-bar__word,
+  .server-bar__divider {
+    display: none;
+  }
+}

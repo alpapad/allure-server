@@ -1,10 +1,11 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 @import "../../variables.scss";
 
 .tabs {
   list-style-type: none;
   position: relative;
   //  top: -1px;
-  background: #fff;
+  background: transparent;
   border-bottom: 1px solid $border-accent-color;
   padding: 0;
   margin: 0;

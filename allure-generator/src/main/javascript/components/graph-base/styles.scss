@@ -1,3 +1,4 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 @import "../../mixins.scss";
 
 .chart {
@@ -46,10 +47,10 @@
 
   &__bar {
     shape-rendering: crispEdges;
-    fill: steelblue;
+    fill: rgb(var(--brand));
   }
   &__arc {
-    stroke: #fff;
+    stroke: rgb(var(--card));
     stop-opacity: 0;
   }
   &__fill {
@@ -59,7 +60,7 @@
     path,
     line {
       shape-rendering: crispEdges;
-      stroke: #000;
+      stroke: rgb(var(--border));
       fill: none;
     }
   }

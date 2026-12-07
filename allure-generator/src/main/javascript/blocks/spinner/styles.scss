@@ -1,4 +1,5 @@
-$spinner-color: #fc0;
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
+$spinner-color: rgb(var(--brand));
 
 .spinner {
   position: relative;
@@ -13,7 +14,7 @@ $spinner-color: #fc0;
     left: 0;
     right: 0;
     bottom: 0;
-    border: 2px solid #fc0;
+    border: 2px solid rgb(var(--brand));
     border-radius: 100%;
     border-right-color: transparent;
     border-top-color: transparent;

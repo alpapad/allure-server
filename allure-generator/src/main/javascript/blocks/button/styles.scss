@@ -1,15 +1,16 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 @import "../../variables.scss";
 
-$button-border-radius: 3px;
-$button-border-color: rgba(0, 0, 0, 0.2);
-$button-border-hover: rgba(0, 0, 0, 0.3);
+$button-border-radius: 6px;
+$button-border-color: rgb(var(--border));
+$button-border-hover: rgb(var(--primary));
 
-$button-bg-pressed: rgba(0, 0, 0, 0.05);
-$button-bg-checked: #e8e8e8;
+$button-bg-pressed: rgb(var(--surface));
+$button-bg-checked: rgb(var(--surface));
 
-$button-inverse-border-color: #666666;
-$button-inverse-color: #737373;
-$button-inverse-border-hover: #737373;
+$button-inverse-border-color: rgb(var(--border));
+$button-inverse-color: rgb(var(--text-muted));
+$button-inverse-border-hover: rgb(var(--text-muted));
 
 .button {
   padding: 0 13px;

@@ -1,3 +1,4 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 .marks-toggle {
   &__items {
     display: block;
@@ -15,7 +16,7 @@
 .y-label-mark {
   vertical-align: baseline;
   letter-spacing: 1px;
-  background: #97cc64;
+  background: rgb(var(--status-passed));
   color: #fff;
   padding: 2px 4px 2px 5px;
   border-radius: 3px;

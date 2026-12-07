@@ -1,3 +1,4 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 @import "../../mixins.scss";
 
 .label {
@@ -10,6 +11,6 @@
   @include status-bg-bright();
 
   &__info {
-    background: #3c58e4;
+    background: rgb(var(--brand));
   }
 }

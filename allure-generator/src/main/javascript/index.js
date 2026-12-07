@@ -1,3 +1,4 @@
+// Modified by allure-server: the server bar and the Monnett Reporting look.
 import $ from "jquery";
 import { App } from "./app";
 import "./favicon.ico";
@@ -43,6 +44,12 @@ import "./plugins/testresult-duration";
 import "./plugins/testresult-parameters";
 import "./plugins/testresult-links";
 
+import "./monnett.scss";
+import { mountServerBar } from "./components/server-bar/serverBar";
+
 window.jQuery = $;
 
-$(document).ready(() => App.start());
+$(document).ready(() => {
+  mountServerBar();
+  App.start();
+});

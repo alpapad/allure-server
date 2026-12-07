@@ -1,3 +1,4 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 @import "../../variables.scss";
 
 .side-nav {
@@ -5,7 +6,7 @@
   width: $sidebar-full-width;
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: calc(100vh - var(--server-bar-height));
   overflow: hidden;
 
   &__head {

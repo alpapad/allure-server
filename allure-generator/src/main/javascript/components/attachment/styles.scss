@@ -1,3 +1,4 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 @import "../../variables.scss";
 
 .attachment {
@@ -72,6 +73,6 @@
   }
   &__trace-container {
     overflow: hidden;
-    height: calc(100vh - 96px); //48px header, 48px footer space
+    height: calc(100vh - 96px - var(--server-bar-height)); //48px header, 48px footer space, server bar
   }
 }

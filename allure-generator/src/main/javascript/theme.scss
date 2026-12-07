@@ -1,0 +1,70 @@
+/*
+ * Added by allure-server: the colour tokens of the Monnett Reporting server (static/css/app.css of the server).
+ * Each token is an RGB triplet, so a rule can add an alpha: rgb(var(--text) / 0.5).
+ * Dark is the default. The server and the report keep the choice in localStorage 'allure-server-theme'
+ * and set it on <html data-theme="light|dark"> (see tpl/index.html.ftl).
+ */
+:root {
+  --bg: 8 8 8;
+  --bg-elevated: 18 18 18;
+  --card: 33 30 30;
+  --surface: 42 44 44;
+  --border: 78 75 75;
+  --border-subtle: 42 44 44;
+  --primary: 255 255 255;
+  --primary-hi: 204 204 204;
+  --brand: 255 56 79;
+  --text: 232 230 225;
+  --text-muted: 166 166 166;
+  --success: 52 199 89;
+  --warning: 255 149 0;
+  --error: 244 66 54;
+
+  /* Test statuses. Close to the statuses of Allure 3. */
+  --status-passed: 52 199 89;
+  --status-failed: 255 69 58;
+  --status-broken: 255 159 10;
+  --status-skipped: 142 142 147;
+  --status-unknown: 191 90 242;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --server-bar-height: 56px;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: 242 239 234;
+  --bg-elevated: 250 247 243;
+  --card: 250 247 243;
+  --surface: 232 230 225;
+  --border: 204 204 204;
+  --border-subtle: 228 228 225;
+  --primary: 42 44 44;
+  --primary-hi: 18 18 18;
+  --brand: 255 56 79;
+  --text: 23 23 26;
+  --text-muted: 86 86 86;
+  --success: 32 146 0;
+  --warning: 242 149 0;
+  --error: 244 66 54;
+
+  --status-passed: 36 160 70;
+  --status-failed: 230 52 42;
+  --status-broken: 230 135 0;
+  --status-skipped: 128 128 134;
+  --status-unknown: 165 70 215;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+
+  color-scheme: light;
+}
+
+/* A report that is opened from the disk (file://) has no server: no server bar. */
+[data-server-bar="off"] {
+  --server-bar-height: 0px;
+}

@@ -1,3 +1,4 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 @import "../../variables.scss";
 @import "../../mixins.scss";
 
@@ -5,7 +6,7 @@
   height: 18px;
   overflow: hidden;
   border-radius: 3px;
-  background: #eee;
+  background: rgb(var(--surface));
   display: inline-flex;
   width: 100%;
   &__fill {

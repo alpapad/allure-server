@@ -1,9 +1,10 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 @import "../../variables.scss";
 
 .timeline {
   padding: $gap-size;
   overflow: auto;
-  height: 100vh;
+  height: calc(100vh - var(--server-bar-height));
 
   &__chart_svg,
   &__brush_svg {
@@ -25,13 +26,13 @@
 
   &__group_title {
     font-size: 12px;
-    fill: #838383;
+    fill: rgb(var(--text-muted));
     dominant-baseline: central;
   }
 
   &__host-bg {
-    fill: #eee;
-    stroke: #e0e0e0;
+    fill: rgb(var(--surface));
+    stroke: rgb(var(--border-subtle));
     rx: 3;
     ry: 9;
   }
@@ -41,15 +42,15 @@
     width: 100%;
 
     .selection {
-      fill: #000;
+      fill: rgb(var(--text));
       fill-opacity: 0.3;
     }
     &__axis_bg {
-      fill: white;
+      fill: rgb(var(--bg));
     }
     .handle {
-      fill: #fff;
-      stroke: #000;
+      fill: rgb(var(--card));
+      stroke: rgb(var(--text));
       stroke-opacity: 0.5;
       stroke-width: 1px;
     }
@@ -58,13 +59,13 @@
   &__slider {
     &_track {
       stroke-linecap: round;
-      stroke: #000;
+      stroke: rgb(var(--text));
       stroke-opacity: 0.3;
       stroke-width: 10px;
     }
     &_handle {
-      fill: #fff;
-      stroke: #000;
+      fill: rgb(var(--card));
+      stroke: rgb(var(--text));
       stroke-opacity: 0.5;
       stroke-width: 1px;
       cursor: pointer;

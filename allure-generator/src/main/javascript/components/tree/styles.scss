@@ -1,3 +1,4 @@
+// Modified by allure-server: Monnett Reporting colours (theme.scss).
 @import "../../variables.scss";
 
 .node {
@@ -56,7 +57,7 @@
     flex: 1;
     display: flex;
     cursor: pointer;
-    border-top: 1px solid #eceff1;
+    border-top: 1px solid rgb(var(--border-subtle));
     position: relative;
     .node__leaf & {
       padding: 7px $gap-size 7px 35px;

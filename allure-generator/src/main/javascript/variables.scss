@@ -1,39 +1,40 @@
-$brand-blue: #0044bb;
-$brand-red: #ff0000;
+// Modified by allure-server: the colours come from the tokens in theme.scss (Monnett Reporting).
+$brand-blue: rgb(var(--brand));
+$brand-red: rgb(var(--brand));
 
-$color-passed: #97cc64;
-$color-failed: #fd5a3e;
-$color-broken: #ffd050;
-$color-skipped: #aaa;
-$color-unknown: #d35ebe;
+$color-passed: rgb(var(--status-passed));
+$color-failed: rgb(var(--status-failed));
+$color-broken: rgb(var(--status-broken));
+$color-skipped: rgb(var(--status-skipped));
+$color-unknown: rgb(var(--status-unknown));
 
-$background-light-passed: #eef9eb;
-$background-light-failed: #ffe7e6;
-$background-light-broken: #fffae6;
-$background-light-skipped: #f2f2f2;
-$background-light-unknown: #faebf7;
+$background-light-passed: rgb(var(--status-passed) / 0.12);
+$background-light-failed: rgb(var(--status-failed) / 0.12);
+$background-light-broken: rgb(var(--status-broken) / 0.12);
+$background-light-skipped: rgb(var(--status-skipped) / 0.12);
+$background-light-unknown: rgb(var(--status-unknown) / 0.12);
 
-$background-passed: #a6e19d;
-$background-failed: #ffaca6;
-$background-broken: #ffeca0;
-$background-skipped: #cccccc;
-$background-unknown: #ecb7e2;
+$background-passed: rgb(var(--status-passed) / 0.35);
+$background-failed: rgb(var(--status-failed) / 0.35);
+$background-broken: rgb(var(--status-broken) / 0.35);
+$background-skipped: rgb(var(--status-skipped) / 0.35);
+$background-unknown: rgb(var(--status-unknown) / 0.35);
 
-$header-bg: #fff;
-$heading-bg: #f6f5f3;
-$body-bg: #fff;
-$content-bg: #fff;
-$attachment-bg: #f8f8f9;
+$header-bg: rgb(var(--bg-elevated));
+$heading-bg: rgb(var(--surface));
+$body-bg: rgb(var(--bg));
+$content-bg: rgb(var(--card));
+$attachment-bg: rgb(var(--surface));
 
-$border-color: #eceff1;
-$border-accent-color: #e5e5e5;
+$border-color: rgb(var(--border-subtle));
+$border-accent-color: rgb(var(--border-subtle));
 
-$hover-color: #e4edfe;
-$selected-color: #fffacd;
-$summary-color: #f6f5f3;
+$hover-color: rgb(var(--surface));
+$selected-color: rgb(var(--brand) / 0.14);
+$summary-color: rgb(var(--surface));
 
-$text-color: #000;
-$text-muted-color: #999;
+$text-color: rgb(var(--text));
+$text-muted-color: rgb(var(--text-muted));
 
 $gap-size: 16px;
 $footer-gap-size: 32px;
@@ -43,29 +44,29 @@ $min-pane-size: 300px;
 
 /*  Sidebar  **/
 
-$sidebar-full-width: 180px;
+$sidebar-full-width: 200px;
 $sidebar-collapsed: 60px;
 
-$sidebar-separator-color: #4d4d4d;
-$sidebar-active-accent-color: #64b5f6;
-$app-nav-bg: #343434;
-$sidebar-active-text-color: #fff;
-$sidebar-hover-text-color: #fff;
-$sidebar-brand-color: #fff;
-$sidebar-text-shadow-color: #000;
+$sidebar-separator-color: rgb(var(--border-subtle));
+$sidebar-active-accent-color: rgb(var(--brand));
+$app-nav-bg: rgb(var(--bg-elevated));
+$sidebar-active-text-color: rgb(var(--text));
+$sidebar-hover-text-color: rgb(var(--text));
+$sidebar-brand-color: rgb(var(--text));
+$sidebar-text-shadow-color: transparent;
 
 /* Links */
 
-$link-color: #000;
-$link-color-hover: #f00;
+$link-color: rgb(var(--text));
+$link-color-hover: rgb(var(--brand));
 
 /* Pane set */
 
-$pane-bg-color: #fff;
-$pane-shadow-color: #999;
-$pane-overlay-bg: rgba(240, 240, 240, 0.4);
-$pane-overlay-bg-hover: rgba(240, 240, 240, 0.2);
+$pane-bg-color: rgb(var(--bg));
+$pane-shadow-color: rgb(0 0 0 / 0.45);
+$pane-overlay-bg: rgb(var(--bg) / 0.4);
+$pane-overlay-bg-hover: rgb(var(--bg) / 0.2);
 
 /* Tooltip */
-$tooltip-bg: rgba(50, 50, 50, 0.8);
-$tooltip-color: #fff;
+$tooltip-bg: rgb(var(--surface));
+$tooltip-color: rgb(var(--text));

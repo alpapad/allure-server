@@ -1,7 +1,7 @@
+{{!-- Modified by allure-server: the server bar at the top has the Monnett logo, so this head is hidden (monnett.scss).
+     The empty brand stays: the brand plugin of older servers waits for it, and stops when it finds it. --}}
 <div class="{{b 'side-nav' 'head'}}">
-    <a href="#" class="{{b 'side-nav' 'brand'}}" data-ga4-event="home_click">
-        <span class="{{b 'side-nav' 'brand-text'}}">Allure</span>
-    </a>
+    <span class="{{b 'side-nav' 'brand'}}" aria-hidden="true"></span>
 </div>
 <ul class="{{b 'side-nav' 'menu'}}">
     {{#each tabs}}

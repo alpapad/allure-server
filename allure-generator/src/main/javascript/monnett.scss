@@ -1,0 +1,336 @@
+// Added by allure-server: the Monnett Reporting look of the report (close to Allure 3).
+// This file is imported last, so its rules win over the Allure rules of the same weight.
+@import "./variables.scss";
+
+/* Page frame: the server bar on top, the Allure app below it. */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+#content {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+::selection {
+  background: rgb(var(--brand) / 0.3);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: inherit;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono);
+}
+
+/* Scroll bars that fit the dark page. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--border)) transparent;
+}
+
+/* Left menu */
+.side-nav {
+  border-right: 1px solid rgb(var(--border-subtle));
+
+  &__menu {
+    margin-top: 8px;
+    padding: 0 8px;
+  }
+
+  &__link,
+  &__collapse {
+    margin: 2px 0;
+    padding: 8px 0;
+    border-radius: var(--radius-sm);
+    color: rgb(var(--text-muted));
+    transition:
+      color 0.15s,
+      background-color 0.15s;
+
+    &:hover {
+      background: rgb(var(--surface));
+      color: rgb(var(--text));
+    }
+
+    &_active,
+    &_active:hover {
+      border-right: 0;
+      background: rgb(var(--surface));
+      color: rgb(var(--text));
+      font-weight: 600;
+      box-shadow: inset 3px 0 0 rgb(var(--brand));
+    }
+  }
+
+  &__collapse {
+    margin: 2px 8px;
+  }
+
+  &__icon {
+    font-size: 18px;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  &_collapsed .side-nav__collapse .side-nav__icon {
+    transform: translateY(-50%) rotate(180deg);
+  }
+
+  &__text {
+    padding-left: 44px;
+  }
+}
+
+/* Panes, titles and widgets become cards. */
+.pane__title {
+  font-size: 18px;
+  font-weight: 600;
+  padding: 4px 16px 12px;
+  border-bottom-color: rgb(var(--border-subtle));
+}
+
+.pane__subtitle {
+  font-size: 14px;
+}
+
+.widget {
+  background: rgb(var(--card));
+  border: 1px solid rgb(var(--border-subtle));
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px 16px 4px;
+
+  &__title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: rgb(var(--text-muted));
+  }
+
+  &__subtitle {
+    color: rgb(var(--text));
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  &__table {
+    margin: 0 -16px;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.island {
+  border-radius: var(--radius);
+  border-color: rgb(var(--border-subtle));
+}
+
+/* Buttons and inputs */
+.button {
+  color: rgb(var(--text));
+  border-radius: var(--radius-sm);
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+
+.search__input {
+  color: rgb(var(--text));
+  background-color: rgb(var(--surface));
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
+input,
+select,
+textarea {
+  color: rgb(var(--text));
+  background-color: rgb(var(--surface));
+  border: 1px solid rgb(var(--border));
+  border-radius: var(--radius-sm);
+}
+
+/* Status pills */
+.label,
+.y-label,
+.y-label-mark {
+  border-radius: 999px;
+  padding: 1px 8px;
+  letter-spacing: 0.02em;
+  font-weight: 600;
+}
+
+.n-label,
+.n-label-mark {
+  border-radius: 999px;
+  padding: 0 7px;
+}
+
+.bar {
+  border-radius: 999px;
+  height: 10px;
+
+  &__fill {
+    height: 10px;
+    line-height: 10px;
+    font-size: 0;
+  }
+}
+
+/* Test tree */
+.node__title {
+  border-top-color: rgb(var(--border-subtle));
+  border-radius: 0;
+}
+
+.node__title_active {
+  box-shadow: inset 3px 0 0 rgb(var(--brand));
+}
+
+/* Tabs */
+.tab > a {
+  color: rgb(var(--text-muted));
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  &:hover {
+    color: rgb(var(--text));
+  }
+}
+
+.tab_active > a {
+  color: rgb(var(--text));
+  &,
+  &:hover {
+    border-bottom-color: rgb(var(--brand));
+  }
+}
+
+/* Tables */
+.table__row {
+  border-bottom-color: rgb(var(--border-subtle));
+}
+
+/* Charts: axis text and grid lines */
+svg text {
+  fill: rgb(var(--text-muted));
+}
+
+.tick line,
+.domain {
+  stroke: rgb(var(--border));
+}
+
+/* Code: highlight.js on the page colours */
+.hljs {
+  background: rgb(var(--surface));
+  color: rgb(var(--text));
+  border-radius: var(--radius-sm);
+}
+
+[data-theme="dark"],
+:root:not([data-theme="light"]) {
+  .hljs-comment,
+  .hljs-quote {
+    color: #8b949e;
+  }
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-type {
+    color: #ff7b72;
+  }
+  .hljs-string,
+  .hljs-attr,
+  .hljs-regexp,
+  .hljs-addition {
+    color: #a5d6ff;
+  }
+  .hljs-number,
+  .hljs-built_in,
+  .hljs-symbol,
+  .hljs-bullet {
+    color: #79c0ff;
+  }
+  .hljs-title,
+  .hljs-section,
+  .hljs-name,
+  .hljs-selector-id,
+  .hljs-selector-class {
+    color: #d2a8ff;
+  }
+  .hljs-variable,
+  .hljs-template-variable,
+  .hljs-attribute {
+    color: #ffa657;
+  }
+  .hljs-deletion {
+    color: #ffa198;
+  }
+}
+
+/* Tooltips */
+.tooltip {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+}
+
+/* An HTML attachment expects a white page. */
+.attachment__iframe {
+  background: #fff;
+  border-radius: var(--radius-sm);
+}
+
+/* The live banner of the live-run plugin */
+html body .live-run-banner {
+  font: 13px/1.4 var(--font-sans);
+  color: rgb(var(--text));
+  background: rgb(var(--card));
+  border-top: 1px solid rgb(var(--warning) / 0.6);
+  a.live-run-link {
+    color: rgb(var(--brand));
+  }
+}
+
+/* The duration chart is not about status: a neutral bar, not the brand red. */
+.chart__bar {
+  fill: rgb(var(--primary) / 0.55);
+}
+
+/* An HTML attachment (shadow-html plugin) is drawn on white: give it dark text, not the text colour of the dark page. */
+html body .shadow-html__host {
+  color: #17171a;
+  color-scheme: light;
+  border-radius: var(--radius-sm);
+}
+
+/* The Allure brand of the left menu: the server bar has the logo. The brand plugins paint this slot with
+   !important, so the hide rule needs !important and a higher weight. */
+html[data-monnett-ui] .side-nav__head,
+html[data-monnett-ui] .side-nav__brand {
+  display: none !important;
+}
