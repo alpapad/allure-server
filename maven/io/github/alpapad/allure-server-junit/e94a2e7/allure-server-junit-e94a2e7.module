@@ -1,0 +1,80 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.alpapad",
+    "module": "allure-server-junit",
+    "version": "e94a2e7",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.4.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 11,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "allure-server-junit-e94a2e7.jar",
+          "url": "allure-server-junit-e94a2e7.jar",
+          "size": 40898,
+          "sha512": "5208dd59667a89791a1f5d2c96f79eb3dce7e6feff0624fb5bdafba9ecf57c9b3d6b2cc44a879ea9e9b4cbef78f1b4d8c631002bd8f5b4f9e4676b9f03e43aff",
+          "sha256": "e9ca3cae642877d03e906b244815b7bd018a1252103e27cca42767a20a8566df",
+          "sha1": "37c75b154f0a8fe35b5fe15698510450b3c193e9",
+          "md5": "7e12dd352384364756b70466957c29d1"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 11,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "allure-server-junit-e94a2e7.jar",
+          "url": "allure-server-junit-e94a2e7.jar",
+          "size": 40898,
+          "sha512": "5208dd59667a89791a1f5d2c96f79eb3dce7e6feff0624fb5bdafba9ecf57c9b3d6b2cc44a879ea9e9b4cbef78f1b4d8c631002bd8f5b4f9e4676b9f03e43aff",
+          "sha256": "e9ca3cae642877d03e906b244815b7bd018a1252103e27cca42767a20a8566df",
+          "sha1": "37c75b154f0a8fe35b5fe15698510450b3c193e9",
+          "md5": "7e12dd352384364756b70466957c29d1"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "allure-server-junit-e94a2e7-sources.jar",
+          "url": "allure-server-junit-e94a2e7-sources.jar",
+          "size": 19436,
+          "sha512": "3fbecb78aa91e6d5798dde35b65d2f782df5e8d3ccfa9937ebe2623a997f898a8766a036a9c7cd60b8ce284f66125601ffdfdf8bf914d483ea3b1b8eec28b253",
+          "sha256": "988787a9af76da3f3d049d8f279e1a482f804303e79dc8f9ee37aa5456b7de78",
+          "sha1": "e64f38fb86ce5c9d6c5a4dfc83c7a134549f228b",
+          "md5": "640f0517f1023ac6dc3025db2a8a0d0f"
+        }
+      ]
+    }
+  ]
+}
