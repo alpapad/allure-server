@@ -345,9 +345,9 @@ listed under `allure.clean.paths` get their own retention.
 |---|---|---|---|---|
 | `allure.clean.dry-run` | `ALLURE_CLEAN_DRY_RUN` | boolean | `false` | `true` logs what would be deleted and deletes nothing |
 | `allure.clean.time` | `ALLURE_CLEAN_TIME` | `HH[:mm][:ss]` | `00:00` | Daily run time, server local time |
-| `allure.clean.age-days` | `ALLURE_CLEAN_AGE_DAYS` | int | `90` | Global retention in days, excluding paths listed below |
+| `allure.clean.age-days` | `ALLURE_CLEAN_AGE_DAYS` | int | `14` | Global retention in days, excluding paths listed below |
 | `allure.clean.paths[0].path` | `ALLURE_CLEAN_PATHS_0_PATH` | string | `manual_uploaded` | Report path with its own retention |
-| `allure.clean.paths[0].age-days` | `ALLURE_CLEAN_PATHS_0_AGE_DAYS` | int | `30` | Retention for that path |
+| `allure.clean.paths[0].age-days` | `ALLURE_CLEAN_PATHS_0_AGE_DAYS` | int | `7` | Retention for that path |
 
 ### Authentication
 

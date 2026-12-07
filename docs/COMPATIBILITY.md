@@ -112,6 +112,7 @@ breaks nothing a client could have relied on.
 | `server.port` | KEPT | `resources/application.yaml:27` | `resources/application.yaml:33` |
 | `springdoc.swagger-ui.path` | KEPT | `resources/application.yaml:38-39` | `resources/application.yaml:71-72` |
 | `allure.title`, `logo`, `resultsDir`, `reports.*`, `support-old-format`, `date-format`, `clean.*`, `server-base-url` | KEPT | `resources/application.yaml:52-71` | `resources/application.yaml:89-113` |
+| `allure.clean.ageDays`, `allure.clean.paths[manual_uploaded].ageDays` defaults | CHANGED (reports are deleted sooner) | `90` and `30`, `resources/application.yaml:68-71` | `14` and `7`, `resources/application.yaml`; set `ALLURE_CLEAN_AGEDAYS` to keep the old 90 days |
 | `tms.enabled`, `host`, `api-base-url`, `issue-key-pattern`, `dry-run` | KEPT | `resources/application.yaml:82-88` | `resources/application.yaml:123-129` |
 | `basic.auth.enable` | KEPT, deprecated | `resources/application.yaml:34`, `properties/BasicProperties.java:23` | `resources/application.yaml:59`, deprecation note `resources/application.yaml:49-54` |
 | `basic.auth.username` | CHANGED (seeds the admin row once; env override) | `resources/application.yaml:32` -> in-memory user `security/SecurityConfiguration.java:68` | `resources/application.yaml:57` -> `config/UserSeeder.java:97,128` |

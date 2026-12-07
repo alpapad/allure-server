@@ -678,10 +678,10 @@ class RunCompletionTest {
         pushResult(run.getId(), null);
         completeAndWait(run.getId());
         assertThat(runFolder(run.getId())).exists();
-        clock.advance(Duration.ofDays(6));
+        clock.advance(Duration.ofHours(12));
         maintenance.retentionSweep();
         assertThat(runFolder(run.getId())).as("not old enough").exists();
-        clock.advance(Duration.ofDays(2));
+        clock.advance(Duration.ofHours(13));
         maintenance.retentionSweep();
 
         assertThat(runFolder(run.getId())).doesNotExist();

@@ -163,10 +163,10 @@ allure:
   clean:
     dryRun: false
     time: "00:00"
-    ageDays: 90
+    ageDays: 14
     paths:
       - path: "manual_uploaded"
-        ageDays: 30
+        ageDays: 7
   server-base-url:
   # Run API (W07). Many clients push result files into one run.
   run:
@@ -185,7 +185,7 @@ allure:
     completion-threads: 2       # threads that make final reports and compact runs
     max-wait-seconds: 120       # largest wait of POST /api/run/{id}/complete?waitSeconds=
     keep-failed-days: 7         # a FAILED run keeps its files for this time, then it is EXPIRED
-    keep-files-after-complete-days: 7  # files of a COMPLETED run are deleted after this time
+    keep-files-after-complete-days: 1  # files of a COMPLETED run are deleted after this time (a later push re-opens the run; it needs them)
     row-retention-days: 90      # a COMPLETED, ABORTED or EXPIRED run row is deleted after this time
     retention-interval-minutes: 60  # time between two retention sweeps
     live:                       # live render of an open run (a render starts only when a viewer asks)

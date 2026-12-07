@@ -35,7 +35,7 @@ public class CleanUpProperties {
     public CleanUpProperties(boolean dryRun, LocalTime time, int ageDays, Collection<PathCleanUpItem> paths) {
         this.dryRun = defaultIfNull(dryRun, false);
         this.time = defaultIfNull(time, MIDNIGHT);
-        this.ageDays = defaultIfNull(ageDays, 90);
+        this.ageDays = defaultIfNull(ageDays, 14);
         this.paths = defaultIfNull(paths, Collections.emptyList());
 
         this.minAge = concat(Stream.of(ageDays), this.paths.stream().map(PathCleanUpItem::getAgeDays)).min(naturalOrder()).orElse(0);

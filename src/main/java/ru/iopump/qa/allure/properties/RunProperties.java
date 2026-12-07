@@ -55,7 +55,7 @@ public class RunProperties {
     /** A FAILED run keeps its files for this time, in days. Then it is EXPIRED and its files are deleted. */
     private int keepFailedDays = 7;
     /** The files of a COMPLETED run are kept for this time after the completion, in days. */
-    private int keepFilesAfterCompleteDays = 7;
+    private int keepFilesAfterCompleteDays = 1;
     /** The row of a COMPLETED, ABORTED or EXPIRED run is deleted after this time without change, in days. */
     private int rowRetentionDays = 90;
     /** Time between two retention sweeps, in minutes. */

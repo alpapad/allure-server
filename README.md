@@ -392,7 +392,7 @@ A complete example with parallel batches and a final complete step is in
 | `allure.run.live.keep-minutes` | `ALLURE_RUN_LIVE_KEEP_MINUTES` | int | `15` | Incremental mode only: an older live version is deleted only after this time, so a viewer on an old version keeps its report. The full mode deletes by count only (`keep-versions`) |
 | `allure.run.idle-timeout-minutes` | `ALLURE_RUN_IDLE_TIMEOUT_MINUTES` | int | `60` | A run with no call for this time completes by itself |
 | `allure.run.keep-failed-days` | `ALLURE_RUN_KEEP_FAILED_DAYS` | int | `7` | Days that a FAILED run stays before it expires |
-| `allure.run.keep-files-after-complete-days` | `ALLURE_RUN_KEEP_FILES_AFTER_COMPLETE_DAYS` | int | `7` | Days that the result files of a COMPLETED run stay |
+| `allure.run.keep-files-after-complete-days` | `ALLURE_RUN_KEEP_FILES_AFTER_COMPLETE_DAYS` | int | `1` | Days that the result files of a COMPLETED run stay. A later push re-opens the run and needs them |
 | `allure.run.row-retention-days` | `ALLURE_RUN_ROW_RETENTION_DAYS` | int | `90` | Days that the row of a finished run stays |
 
 Client settings for the live report:
@@ -722,9 +722,9 @@ The settings of the run API and of the live report are in the table "Live report
 |---|---|---|---|---|
 | `allure.clean.dry-run` | `ALLURE_CLEAN_DRY_RUN` | boolean | `false` | `true` logs what would be deleted and deletes nothing |
 | `allure.clean.time` | `ALLURE_CLEAN_TIME` | `HH[:mm][:ss]` | `00:00` | Daily run time, server local time |
-| `allure.clean.age-days` | `ALLURE_CLEAN_AGE_DAYS` | int | `90` | Global retention in days, excluding paths listed below |
+| `allure.clean.age-days` | `ALLURE_CLEAN_AGE_DAYS` | int | `14` | Global retention in days, excluding paths listed below |
 | `allure.clean.paths[0].path` | `ALLURE_CLEAN_PATHS_0_PATH` | string | `manual_uploaded` | Report path with its own retention |
-| `allure.clean.paths[0].age-days` | `ALLURE_CLEAN_PATHS_0_AGE_DAYS` | int | `30` | Retention for that path |
+| `allure.clean.paths[0].age-days` | `ALLURE_CLEAN_PATHS_0_AGE_DAYS` | int | `7` | Retention for that path |
 
 #### Authentication
 
