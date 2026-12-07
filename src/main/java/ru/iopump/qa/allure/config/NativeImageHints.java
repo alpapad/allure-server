@@ -23,6 +23,9 @@ import ru.iopump.qa.allure.helper.AllureReportGenerator;
  *       (Allure 1 XML, JUnit XML, TRX, XCTest, ...) uses other model classes. The tracing agent records only
  *       the formats that a test run uses, so the build registers all of them here.</li>
  *   <li>Reflection for the YouTrack DTOs of the Feign client (Jackson).</li>
+ *   <li>The array types of the REST models ({@code ru.iopump.qa.allure.model}). Jackson 3 builds the array
+ *       type of a record component's element class (for example {@code PushResponse.RejectedEntry[]}) when it
+ *       reads the record for an answer, and the AOT hints have only the element class.</li>
  *   <li>The constructors of the Hibernate dialects of H2 and PostgreSQL.</li>
  *   <li>The resources that the generator and the application read from the class path by name.</li>
  * </ul>
@@ -37,6 +40,9 @@ public class NativeImageHints implements RuntimeHintsRegistrar {
         "xmlwise",
         "org.brewcode.api.youtrack.model",
     };
+
+    /** The REST models of the application. */
+    static final String MODEL_PACKAGE = "ru.iopump.qa.allure.model";
 
     /** The databases that the application documents: H2 (default) and PostgreSQL. */
     private static final String[] HIBERNATE_DIALECTS = {
@@ -76,6 +82,17 @@ public class NativeImageHints implements RuntimeHintsRegistrar {
                     MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
                     MemberCategory.INVOKE_DECLARED_METHODS,
                     MemberCategory.ACCESS_DECLARED_FIELDS);
+            }
+        }
+        try (ScanResult scan = new ClassGraph()
+            .acceptPackages(MODEL_PACKAGE)
+            .enableClassInfo()
+            .ignoreClassVisibility()
+            .scan()) {
+            for (ClassInfo classInfo : scan.getAllClasses()) {
+                if (!classInfo.getName().endsWith("package-info")) {
+                    hints.reflection().registerType(TypeReference.of(classInfo.getName() + "[]"));
+                }
             }
         }
         // spring.jpa.database sets hibernate.dialect. Hibernate calls the no-argument constructor of the dialect
