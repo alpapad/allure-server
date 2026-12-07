@@ -72,6 +72,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Version tags from upstream
+        # The fork has no version tags, so `git describe` would give only the commit hash. Read the v* tags of the
+        # upstream repository (read only). Without them, the version is the commit hash.
+        run: git fetch --no-tags https://github.com/kochetkov-ma/allure-server.git '+refs/tags/v*:refs/tags/v*' || true
+
       - name: Version
         id: version
         env:
