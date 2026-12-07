@@ -13,6 +13,9 @@ import static org.apache.commons.lang3.ObjectUtils.defaultIfNull;
  * {@code requireApiAuth} is sourced from yaml — once the system-settings row is
  * written (on first start), the database is authoritative and this property is
  * ignored.
+ * <p>
+ * When {@code requireApiAuth} is not set, it follows {@code enableOauth2}: a first start with OAuth2 login
+ * keeps {@code /api/**} and the report content closed to anonymous callers.
  */
 @ConfigurationProperties(prefix = "app.security")
 @Getter
@@ -25,7 +28,7 @@ public class AppSecurityProperties {
 
     @ConstructorBinding
     public AppSecurityProperties(Boolean requireApiAuth, Boolean enableOauth2) {
-        this.requireApiAuth = defaultIfNull(requireApiAuth, false);
         this.enableOauth2 = defaultIfNull(enableOauth2, false);
+        this.requireApiAuth = defaultIfNull(requireApiAuth, this.enableOauth2);
     }
 }

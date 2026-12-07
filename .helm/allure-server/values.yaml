@@ -144,7 +144,10 @@ databaseCrt:
 env:
   ## Add custom env variables
   ## OPTIONAL
-  SPRING_PROFILES_ACTIVE: default
+  ## OAuth2 login with Google (no Spring profile):
+  #APP_SECURITY_ENABLE_OAUTH2: "true"
+  #OAUTH2_GOOGLE_ALLURE_CLIENT_ID: <client id>
+  #OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET: <secret>
 
   #ALLURE_CLEAN_DRYRUN: true
   #ALLURE_CLEAN_AGEDAYS: 60

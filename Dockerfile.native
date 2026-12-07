@@ -9,10 +9,10 @@
 #                    and the GraalVM reachability metadata repository into one executable.
 #
 # Limits of the native image (the JVM images ./Dockerfile and ./Dockerfile.aot do not have them):
-#   - Spring conditions and profiles are fixed at build time. The image has the default configuration: the
-#     "oauth" profile (OAuth2 login) is not in the image. Database, paths, ports, auth, cleanup and the other
-#     properties are read at run time as usual (H2 by default, PostgreSQL with SPRING_DATASOURCE_* and
-#     SPRING_JPA_DATABASE=postgresql, see docker-compose.yml).
+#   - Spring conditions and profiles are fixed at build time. The application has no profiles, and the beans
+#     that depend on a setting (such as OAuth2 login) always exist and read the setting at start time. So the
+#     database, paths, ports, auth, OAuth2 login (APP_SECURITY_ENABLE_OAUTH2), cleanup and the other properties
+#     are read at run time as usual (H2 by default, PostgreSQL with SPRING_DATASOURCE_*, see docker-compose.yml).
 #   - No class loading at run time: extra Allure plugins work only when they have no Java classes (static
 #     files only, such as shadow-html-plugin), and external AllureServerPlugin jars (/ext) are not supported.
 #

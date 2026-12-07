@@ -84,9 +84,9 @@ services:
       # the UI at /app/profile/tokens - there is no env var for them.
 
       ### OAuth2 login (optional)
-      # Activating the profile loads application-oauth.yaml, which sets enable-oauth2 and seeds
-      # require-api-auth: true. Both credentials are REQUIRED - the context fails to start without them.
-      # SPRING_PROFILES_ACTIVE: oauth
+      # No Spring profile: the same variables work in the JVM and the native image. When it is enabled, both
+      # credentials are REQUIRED - the start fails without them. The first start also seeds require-api-auth: true.
+      # APP_SECURITY_ENABLE_OAUTH2: 'true'
       # OAUTH2_GOOGLE_ALLURE_CLIENT_ID: your-google-client-id
       # OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET: your-google-client-secret
       # Google redirect URI to register: https://<your host>/login/oauth2/code/google

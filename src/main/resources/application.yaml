@@ -95,13 +95,20 @@ basic:
     password: ${BASIC_AUTH_PASSWORD:admin}
     enable: false
 
-# app.security.require-api-auth controls /api/** protection on FIRST startup only —
-# once the system-settings row is written the database value wins. Admins flip this
-# at runtime via /app/admin/settings.
+# app.security.require-api-auth (APP_SECURITY_REQUIRE_API_AUTH) controls /api/** protection on FIRST
+# startup only — once the system-settings row is written the database value wins. Admins flip this at
+# runtime via /app/admin/settings. When it is not set, it has the value of enable-oauth2.
+#
+# OAuth2 login with Google: set APP_SECURITY_ENABLE_OAUTH2=true, OAUTH2_GOOGLE_ALLURE_CLIENT_ID and
+# OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET. When it is enabled, both credentials are required: the start fails
+# without them. The settings are read at start time, also in the native image (no Spring profile).
 app:
   security:
-    require-api-auth: false
     enable-oauth2: false
+    oauth2:
+      google:
+        client-id: ${OAUTH2_GOOGLE_ALLURE_CLIENT_ID:}
+        client-secret: ${OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET:}
 
 ### App Configuration
 springdoc:

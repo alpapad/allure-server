@@ -181,8 +181,8 @@ otherwise the request returns `401 Unauthorized`.
 
 #### OAuth2
 
-An optional `oauth` Spring profile adds OAuth2 login (Google by default), gated by
-`app.security.enable-oauth2` (default `false`). See the OAuth2 feature section below.
+Optional OAuth2 login with Google, switched on by `app.security.enable-oauth2` (default `false`).
+See the OAuth2 feature section below.
 
 #### Legacy basic.auth.enable (deprecated)
 
@@ -474,60 +474,46 @@ allure:
 - Report with path=`service/production-job` and age=`9d` will **NOT** be removed at today MIDNIGHT
 
 ### OAuth2 feature (since 2.12.0)
-Separate Spring profile has been added `oauth`
+OAuth2 login with Google. It is off by default. There is no Spring profile: set these environment variables,
+in the JVM images and in the native image:
 
-To enable `Oauth` add this profile to `SPRING_PROFILES_ACTIVE` . For example:
-- in `values.yaml` (Helm): 
-```yaml
-env:
-    SPRING_PROFILES_ACTIVE: oauth
-``` 
-- shell command `export SPRING_PROFILES_ACTIVE=oauth`
-- docker compose
-```yaml
-    environment:
-      SPRING_PROFILES_ACTIVE: oauth
+```bash
+APP_SECURITY_ENABLE_OAUTH2=true
+OAUTH2_GOOGLE_ALLURE_CLIENT_ID=<client id>.apps.googleusercontent.com
+OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET=<secret>
 ```
 
-Now [application-oauth.yaml](src/main/resources/application-oauth.yaml) is adjusted to use Google Auth Server:
+For example in `values.yaml` (Helm):
 ```yaml
-# Internal Spring Configuration
-spring:
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${OAUTH2_GOOGLE_ALLURE_CLIENT_ID}
-            client-secret: ${OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET}
-            scope: openid, profile, email
-            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
-            client-name: Google
-        provider:
-          google:
-            issuer-uri: https://accounts.google.com
+env:
+    APP_SECURITY_ENABLE_OAUTH2: "true"
+    OAUTH2_GOOGLE_ALLURE_CLIENT_ID: <client id>
+    OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET: <secret>
+```
 
-# App OAuth2 Security Configuration Toggle
+The same keys in `application.yaml`:
+```yaml
 app:
   security:
     enable-oauth2: true
-    # First-start seed only: with the oauth profile, /api/** and /allure/** are closed to
-    # anonymous callers. The runtime value lives in the database (/app/admin/settings).
-    require-api-auth: true
+    oauth2:
+      google:
+        client-id: ${OAUTH2_GOOGLE_ALLURE_CLIENT_ID:}
+        client-secret: ${OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET:}
 ```
-Pass your `OAUTH2_GOOGLE_ALLURE_CLIENT_ID` and `OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET` or override configuration options to use other provider.
 
-There is Oauth feature-toggle `app.security.enable-oauth2`
+- When OAuth2 login is enabled, the client id and the secret are required: the start fails without them.
+- `OAuth2LoginConfiguration` always creates the client registration bean and reads these values when the server
+  starts. So the native image, where Spring fixes profiles and conditions at build time, has the login too.
+- Register the redirect URI `https://<your host>/login/oauth2/code/google`.
+- On the first start with OAuth2 login, `/api/**` and `/allure/**` are closed to anonymous callers, unless you set
+  `APP_SECURITY_REQUIRE_API_AUTH` yourself.
 
-The `oauth` profile wires OAuth2 login with no user service, allowlist or provisioning. Any account
+OAuth2 login has no user service, allowlist or provisioning. Any account
 that completes login at the configured provider is treated as a signed-in non-guest user and gets
 the full non-admin surface: `/api/**`, `/allure/**` and `/app/**` mutations. Admin pages stay
 restricted to admin users. Restrict the provider or its app registration (for example a Google
 Workspace-internal client) to the audience you intend to grant access to.
-
-> Every spring boot setting can be passed through ENV variables with a little changes according to [spring boot cfg docs](https://docs.spring.io/spring-boot/reference/features/external-config.html)
-
-**By default `oauth` profile is not used and disabled**
 
 ### Youtrack Integration (since 2.13.6) `new ⚡`
 
@@ -656,8 +642,8 @@ SPRING_DATASOURCE_PASSWORD=<secret>
 BASIC_AUTH_USERNAME=admin
 BASIC_AUTH_PASSWORD=<secret>
 
-# Google OAuth2 login. Both values are required when the profile is active: the start fails without them.
-SPRING_PROFILES_ACTIVE=oauth
+# Google OAuth2 login. When it is enabled, both values are required: the start fails without them.
+APP_SECURITY_ENABLE_OAUTH2=true
 OAUTH2_GOOGLE_ALLURE_CLIENT_ID=<client id>.apps.googleusercontent.com
 OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET=<secret>
 
@@ -671,7 +657,8 @@ ALLURE_SERVER_BASE_URL=https://reports.example.com   # absolute links in generat
   has a public address, set `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` to a regular expression for its address.
 - Any Google account that completes the login gets the non-admin surface (upload, delete, API). Use an
   "Internal" OAuth consent screen (Google Workspace) to limit the login to your organisation.
-- The native image (`Dockerfile.native`) fixes profiles at build time, so it has no OAuth2 login.
+- The same variables work in the JVM images and in the native image (`Dockerfile.native`). The application
+  has no Spring profiles: the OAuth2 beans always exist and read these variables when the server starts.
 
 ### Settings reference
 
@@ -692,7 +679,6 @@ Defaults are the ones shipped in `src/main/resources/application.yaml`.
 |---|---|---|---|---|
 | `server.port` | `PORT` | int | `8080` | HTTP port the server listens on. Change the container HEALTHCHECK too if you change it in Docker |
 | - | `JAVA_OPTS` | string | `-Xms256m -Xmx2048m` | JVM options used by the container entrypoint (`Dockerfile:51`). Not a Spring property |
-| `spring.profiles.active` | `SPRING_PROFILES_ACTIVE` | string | none | Set to `oauth` to load `application-oauth.yaml` |
 | `server.forward-headers-strategy` | `SERVER_FORWARD_HEADERS_STRATEGY` | string | `native` | Honour `X-Forwarded-Proto/-Host/-For` from a reverse proxy at a private or loopback address. Needed behind a TLS proxy for correct OAuth2 redirect URIs. `none` turns it off |
 
 #### Storage and report generation
@@ -741,21 +727,21 @@ The settings of the run API and of the live report are in the table "Live report
 | `basic.auth.username` | `BASIC_AUTH_USERNAME` | string | `admin` | Username used to seed the main administrator on first startup only. Afterwards edit users at `/app/admin/users` |
 | `basic.auth.password` | `BASIC_AUTH_PASSWORD` | string | `admin` | Password used to seed the main administrator on first startup only. Left at the default, the first login is forced to change it |
 | `basic.auth.enable` | `BASIC_AUTH_ENABLE` | boolean | `false` | **DEPRECATED**, still honored. `true` = legacy lockdown: every request needs authentication, including `/api/**` and `/allure/**`, ignoring the require-api-auth toggle |
-| `app.security.require-api-auth` | `APP_SECURITY_REQUIRE_API_AUTH` | boolean | `false` | First-start seed for the `/api/**` and `/allure/**` gate. The runtime value lives in the database, flip it at `/app/admin/settings`. `false` = guest-readable |
-| `app.security.enable-oauth2` | `APP_SECURITY_ENABLE_OAUTH2` | boolean | `false` | Enable OAuth2 login. Set to `true` by the `oauth` profile |
+| `app.security.require-api-auth` | `APP_SECURITY_REQUIRE_API_AUTH` | boolean | value of `app.security.enable-oauth2` | First-start seed for the `/api/**` and `/allure/**` gate. The runtime value lives in the database, flip it at `/app/admin/settings`. `false` = guest-readable |
+| `app.security.enable-oauth2` | `APP_SECURITY_ENABLE_OAUTH2` | boolean | `false` | Enable OAuth2 login with Google. Needs the two credentials below |
 
 API tokens are minted per user at `/app/profile` and sent in the `X-API-Token` header. There is no
 environment variable for them.
 
-#### OAuth2 (profile `oauth` only)
+#### OAuth2
 
 | Property | Env var | Type | Default | Description |
 |---|---|---|---|---|
-| `spring.security.oauth2.client.registration.google.client-id` | `OAUTH2_GOOGLE_ALLURE_CLIENT_ID` | string | none, required | Google OAuth2 client id. The context fails to start without it when the profile is active |
-| `spring.security.oauth2.client.registration.google.client-secret` | `OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET` | string | none, required | Google OAuth2 client secret |
+| `app.security.oauth2.google.client-id` | `OAUTH2_GOOGLE_ALLURE_CLIENT_ID` | string | empty | Google OAuth2 client id. Required when `app.security.enable-oauth2` is `true`: the start fails without it |
+| `app.security.oauth2.google.client-secret` | `OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET` | string | empty | Google OAuth2 client secret. Required when OAuth2 login is enabled |
 
-`application-oauth.yaml` also sets `app.security.enable-oauth2: true` and seeds
-`app.security.require-api-auth: true`.
+When `app.security.enable-oauth2` is `true` and `app.security.require-api-auth` is not set, the first start
+seeds `require-api-auth: true`. The provider is Google, with fixed endpoints (no OpenID discovery at start).
 
 #### Database
 
