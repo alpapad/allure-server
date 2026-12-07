@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Allure Server Maven repository</title></head>
+<body style="font-family: system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; line-height: 1.5">
+<h1>Allure Server Maven repository</h1>
+<p>Newest version: <code>3.0.1-40-g1c8fc51</code></p>
+<p>settings.gradle:</p>
+<pre>pluginManagement {
+    repositories {
+        maven { url = uri('https://alpapad.github.io/allure-server/maven') }
+        gradlePluginPortal()
+    }
+}</pre>
+<p>build.gradle:</p>
+<pre>plugins {
+    id 'io.github.alpapad.allure-server' version '3.0.1-40-g1c8fc51'
+}
+repositories {
+    mavenCentral()
+    maven { url = uri('https://alpapad.github.io/allure-server/maven') }
+}</pre>
+</body></html>
