@@ -21,7 +21,10 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,16 +90,28 @@ class OAuth2LoginIntegrationTest {
             .andReturn().getResponse().getContentAsString();
 
         assertThat(page).contains("/oauth2/authorization/google");
+        assertThat(page).contains("name=\"username\"").contains("name=\"password\"");
     }
 
     @Test
-    @DisplayName("should send an anonymous browser on a UI page to the Google login (require-login follows OAuth2)")
+    @DisplayName("should sign in a local account with the login form, and refuse a wrong password")
+    void formLogin() throws Exception {
+        mockMvc.perform(post("/login").with(csrf()).param("username", "admin").param("password", ADMIN_PASSWORD))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/"));
+        mockMvc.perform(post("/login").with(csrf()).param("username", "admin").param("password", "wrong"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    @DisplayName("should send an anonymous browser on a UI page to the login page (require-login follows OAuth2)")
     void uiPagesNeedLogin() throws Exception {
         for (String page : new String[] {"/app/reports", "/app/results", "/app/about", "/"}) {
             final String location = mockMvc.perform(get(page).accept(MediaType.TEXT_HTML))
                 .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getHeader("Location");
-            assertThat(location).as(page).endsWith("/oauth2/authorization/google");
+            assertThat(location).as(page).endsWith("/login");
         }
     }
 

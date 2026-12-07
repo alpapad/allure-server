@@ -261,7 +261,11 @@ public class SecurityConfiguration {
             .httpBasic(it -> it.realmName("Allure Server"));
 
         if (enableOAuth2) {
+            // The OIDC user service bean (GoogleDomainOidcUserService) is found by type and checks the domain.
             http.oauth2Login(withDefaults());
+            // Local accounts (the admin and the users of /app/admin/users) sign in with a form on the same login
+            // page. With two login methods a browser without a session goes to /login, which offers both.
+            http.formLogin(withDefaults());
         }
 
         return http.build();

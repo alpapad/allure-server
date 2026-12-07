@@ -509,7 +509,7 @@ app:
 - On the first start with OAuth2 login, `/api/**` and `/allure/**` are closed to anonymous callers, unless you set
   `APP_SECURITY_REQUIRE_API_AUTH` yourself.
 - With OAuth2 login, every page also needs a login: `APP_SECURITY_REQUIRE_LOGIN` follows `APP_SECURITY_ENABLE_OAUTH2`.
-  A browser without a login goes to Google. Set `APP_SECURITY_REQUIRE_LOGIN=false` to keep the guest pages.
+  A browser without a login goes to the login page: Google, or username and password for the local accounts. Set `APP_SECURITY_REQUIRE_LOGIN=false` to keep the guest pages.
 
 OAuth2 login has no user provisioning. Every Google account that may sign in (a verified email, of
 `OAUTH2_GOOGLE_ALLOWED_DOMAIN` when it is set) is a signed-in non-guest user and gets the full non-admin surface:
@@ -658,7 +658,7 @@ ALLURE_SERVER_BASE_URL=https://reports.example.com   # absolute links in generat
   (`server.forward-headers-strategy: native`, trusted from private and loopback addresses only). If your proxy
   has a public address, set `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` to a regular expression for its address.
 - With OAuth2 on, every page needs a login (`APP_SECURITY_REQUIRE_LOGIN`, default: the value of
-  `APP_SECURITY_ENABLE_OAUTH2`). A browser without a login goes to Google. Set it to `false` to keep the guest pages.
+  `APP_SECURITY_ENABLE_OAUTH2`). A browser without a login goes to the login page: Google, or username and password for the local accounts. Set it to `false` to keep the guest pages.
 - Set `OAUTH2_GOOGLE_ALLOWED_DOMAIN=<your Workspace domain>`: only verified accounts of that domain can sign in.
   Without it, any Google account that completes the login gets the non-admin surface (upload, delete, API). An
   "Internal" OAuth consent screen (Google Workspace) also limits the login to your organisation.
