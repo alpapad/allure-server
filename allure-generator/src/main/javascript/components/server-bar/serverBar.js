@@ -9,6 +9,7 @@ const LINKS = [
   { title: "Results", href: "/app/results" },
   { title: "Runs", href: "/app/runs" },
   { title: "About", href: "/app/about" },
+  { title: "Swagger ↗", href: "/swagger-ui.html", external: true },
 ];
 
 const MOON =
@@ -58,8 +59,9 @@ const buildBar = () => {
   inner.appendChild(element("span", "server-bar__divider", { "aria-hidden": "true" }));
 
   const nav = element("nav", "server-bar__nav", { "aria-label": "Server" });
-  LINKS.forEach(({ title, href, active }) => {
-    const link = element("a", `server-bar__link${active ? " server-bar__link_active" : ""}`, { href });
+  LINKS.forEach(({ title, href, active, external }) => {
+    const attributes = external ? { href, target: "_blank", rel: "noopener" } : { href };
+    const link = element("a", `server-bar__link${active ? " server-bar__link_active" : ""}`, attributes);
     link.textContent = title;
     nav.appendChild(link);
   });
