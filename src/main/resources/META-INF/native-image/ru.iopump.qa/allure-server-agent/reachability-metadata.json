@@ -13972,6 +13972,15 @@
       ]
     },
     {
+      "type": "ru.iopump.qa.allure.config.JpaDatabaseFromUrl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "ru.iopump.qa.allure.config.OpenApiConfiguration"
     },
     {

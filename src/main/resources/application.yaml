@@ -21,6 +21,10 @@ spring:
     hiddenmethod:
       filter:
         enabled: true
+  # The database. The default is an H2 file. For PostgreSQL set only the environment variables
+  # SPRING_DATASOURCE_URL (jdbc:postgresql://host:5432/allure), SPRING_DATASOURCE_USERNAME and
+  # SPRING_DATASOURCE_PASSWORD. JpaDatabaseFromUrl sets spring.jpa.database from the URL
+  # (SPRING_JPA_DATABASE still overrides it).
   datasource:
     # MODE=PostgreSQL and DATABASE_TO_LOWER=TRUE are required: the Flyway migrations are PostgreSQL SQL.
     # Do not change DATABASE_TO_LOWER on an existing database. H2UrlGuard stops the start without these flags.
@@ -34,7 +38,7 @@ spring:
     # (property order, null handling for primitives, etc.) so that existing API clients see no change.
     use-jackson2-defaults: true
   jpa:
-    database: H2
+    # No "database" here: JpaDatabaseFromUrl sets it from spring.datasource.url.
     show-sql: false
     hibernate.ddl-auto: validate
     properties:
@@ -60,6 +64,10 @@ spring:
             url: ${tms.api-base-url}
 
 server.port: ${PORT:8080}
+# Honour X-Forwarded-Proto/-Host/-For from a reverse proxy (Tomcat RemoteIpValve). Tomcat trusts these headers
+# only from private and loopback addresses. Needed behind a TLS proxy: the OAuth2 redirect URI is built from the
+# request. Set SERVER_FORWARD_HEADERS_STRATEGY=none to turn it off.
+server.forward-headers-strategy: native
 
 ### JTE server-side templating
 # Templates are precompiled by the gg.jte.gradle plugin (see build.gradle "jte { generate() }").

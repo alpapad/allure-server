@@ -1,1 +1,2 @@
-org.springframework.boot.EnvironmentPostProcessor=ru.iopump.qa.allure.config.H2UrlGuard
+org.springframework.boot.EnvironmentPostProcessor=ru.iopump.qa.allure.config.H2UrlGuard,\
+ru.iopump.qa.allure.config.JpaDatabaseFromUrl

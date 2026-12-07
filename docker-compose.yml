@@ -37,8 +37,7 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       # Local development credential only. Change it for any shared or public deployment.
       SPRING_DATASOURCE_PASSWORD: postgres
-      # Overrides the H2 default in application.yaml so Hibernate picks the PostgreSQL dialect.
-      SPRING_JPA_DATABASE: postgresql
+      # SPRING_JPA_DATABASE is not needed: the server takes it from the URL (postgresql here).
       # SPRING_JPA_HIBERNATE_DDL_AUTO unset on purpose: application.yaml sets ddl-auto: validate for
       # every profile (Flyway makes the schema); use the _AUTO spelling, a shell cannot export DDL-AUTO.
 
@@ -54,7 +53,7 @@ services:
       # ALLURE_REPORTS_HISTORY_LEVEL: 20             # how many previous runs feed report history
       # ALLURE_DATE_FORMAT: "yy/MM/dd HH:mm:ss"      # timestamp format in listings and the UI
       # ALLURE_SERVER_BASE_URL: https://allure.example.com  # absolute base url in generated links; empty = infer from request
-      # ALLURE_TITLE: "BrewCode | Allure Report"     # browser/page title
+      # ALLURE_TITLE: "Monnett Reporting"           # browser/page title
       # ALLURE_LOGO: file:/images/logo.png           # logo resource; also accepts an https url
       # allure.support-old-format exists in application.yaml but is NOT bound to any field in
       # AllureProperties, so no env var affects it. Legacy key, inert in 3.0.0.
@@ -77,7 +76,8 @@ services:
       # values below (defaults admin/admin) and must be changed at first login. Later user
       # management happens in the UI at /app/admin/users; the database is authoritative.
       # BASIC_AUTH_USERNAME: admin                   # bootstrap admin login, default admin
-      # BASIC_AUTH_PASSWORD: admin                   # bootstrap admin password, default admin
+      # BASIC_AUTH_PASSWORD: admin                   # bootstrap admin password, default admin. SET IT in production:
+      #                                              # it is read on the first start only (empty database)
       # BASIC_AUTH_ENABLE: 'false'                   # DEPRECATED legacy lockdown: true forces auth on every path incl. /api/** and /allure/**
       # APP_SECURITY_REQUIRE_API_AUTH: 'false'       # FIRST-START seed for the /api/** and /allure/** gate; afterwards the value set at /app/admin/settings wins
       # Machine clients authenticate with the X-API-Token header. Tokens are issued per user in
@@ -89,6 +89,11 @@ services:
       # SPRING_PROFILES_ACTIVE: oauth
       # OAUTH2_GOOGLE_ALLURE_CLIENT_ID: your-google-client-id
       # OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET: your-google-client-secret
+      # Google redirect URI to register: https://<your host>/login/oauth2/code/google
+      # Behind a TLS proxy the server reads X-Forwarded-Proto/-Host (server.forward-headers-strategy: native,
+      # trusted from private addresses only). Any Google account that can sign in gets the non-admin surface:
+      # use an "Internal" OAuth consent screen (Google Workspace) to limit it to your organisation.
+      # SERVER_FORWARD_HEADERS_STRATEGY: native     # default; none = ignore X-Forwarded-* headers
 
       ### YouTrack TMS integration (optional)
       # Links test cases in reports to TMS issues. Disabled by default.

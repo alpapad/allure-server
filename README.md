@@ -642,6 +642,37 @@ Use `Java 25`
 
 ### Custom HTTP Hooks (since 2.15.0) `coming soon`
 
+### Production: PostgreSQL and Google OAuth2 (environment variables only)
+
+No file changes are needed. Set these variables on the JVM image (`Dockerfile` or `Dockerfile.aot`):
+
+```bash
+# Database: the server takes the Hibernate dialect from the URL
+SPRING_DATASOURCE_URL=jdbc:postgresql://db.internal:5432/allure
+SPRING_DATASOURCE_USERNAME=allure
+SPRING_DATASOURCE_PASSWORD=<secret>
+
+# First administrator: read on the first start only (empty database). Do not keep admin/admin.
+BASIC_AUTH_USERNAME=admin
+BASIC_AUTH_PASSWORD=<secret>
+
+# Google OAuth2 login. Both values are required when the profile is active: the start fails without them.
+SPRING_PROFILES_ACTIVE=oauth
+OAUTH2_GOOGLE_ALLURE_CLIENT_ID=<client id>.apps.googleusercontent.com
+OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET=<secret>
+
+# Optional
+ALLURE_SERVER_BASE_URL=https://reports.example.com   # absolute links in generated reports
+```
+
+- In the Google Cloud console, register the redirect URI `https://<your host>/login/oauth2/code/google`.
+- Behind a TLS proxy the server builds that URI from `X-Forwarded-Proto` and `X-Forwarded-Host`
+  (`server.forward-headers-strategy: native`, trusted from private and loopback addresses only). If your proxy
+  has a public address, set `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` to a regular expression for its address.
+- Any Google account that completes the login gets the non-admin surface (upload, delete, API). Use an
+  "Internal" OAuth consent screen (Google Workspace) to limit the login to your organisation.
+- The native image (`Dockerfile.native`) fixes profiles at build time, so it has no OAuth2 login.
+
 ### Settings reference
 
 > Since version `1.2.0` all reports manage with Database and have unic uuids.
@@ -662,6 +693,7 @@ Defaults are the ones shipped in `src/main/resources/application.yaml`.
 | `server.port` | `PORT` | int | `8080` | HTTP port the server listens on. Change the container HEALTHCHECK too if you change it in Docker |
 | - | `JAVA_OPTS` | string | `-Xms256m -Xmx2048m` | JVM options used by the container entrypoint (`Dockerfile:51`). Not a Spring property |
 | `spring.profiles.active` | `SPRING_PROFILES_ACTIVE` | string | none | Set to `oauth` to load `application-oauth.yaml` |
+| `server.forward-headers-strategy` | `SERVER_FORWARD_HEADERS_STRATEGY` | string | `native` | Honour `X-Forwarded-Proto/-Host/-For` from a reverse proxy at a private or loopback address. Needed behind a TLS proxy for correct OAuth2 redirect URIs. `none` turns it off |
 
 #### Storage and report generation
 
@@ -732,7 +764,7 @@ environment variable for them.
 | `spring.datasource.url` | `SPRING_DATASOURCE_URL` | string | `jdbc:h2:file:./allure/db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH` | JDBC URL. The H2 file is created on first startup. PostgreSQL is supported. For H2 the URL must have `MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE`, or the start stops. Flyway makes the schema and starts on an empty database only. `spring.jpa.hibernate.ddl-auto` is `validate`. An old database that `ddl-auto: update` made is not supported |
 | `spring.datasource.username` | `SPRING_DATASOURCE_USERNAME` | string | `sa` | Database user |
 | `spring.datasource.password` | `SPRING_DATASOURCE_PASSWORD` | string | empty | Database password |
-| `spring.jpa.database` | `SPRING_JPA_DATABASE` | string | `H2` | Hibernate dialect selector. Set to `postgresql` with a PostgreSQL URL |
+| `spring.jpa.database` | `SPRING_JPA_DATABASE` | string | from the URL | Hibernate dialect selector. The server sets it from `spring.datasource.url` (`postgresql` or `h2`). Set it only to override |
 
 #### YouTrack TMS integration
 
@@ -811,7 +843,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/allure
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_JPA_DATABASE: postgresql
       JAVA_OPTS: "-Xms256m -Xmx2048m"
 
   postgres:
