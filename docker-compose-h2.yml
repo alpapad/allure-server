@@ -77,6 +77,7 @@ services:
       # APP_SECURITY_REQUIRE_LOGIN: 'true'          # default: the value of APP_SECURITY_ENABLE_OAUTH2; false keeps the guest pages
       # OAUTH2_GOOGLE_ALLURE_CLIENT_ID: your-google-client-id
       # OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET: your-google-client-secret
+      # OAUTH2_GOOGLE_ALLOWED_DOMAIN: example.com    # only verified accounts of this Workspace domain; empty = any Google account
 
       ### YouTrack TMS integration (optional)
       # Links test cases in reports to TMS issues. Disabled by default.

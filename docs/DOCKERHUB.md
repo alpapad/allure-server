@@ -279,6 +279,7 @@ BASIC_AUTH_PASSWORD=<secret>
 APP_SECURITY_ENABLE_OAUTH2=true
 OAUTH2_GOOGLE_ALLURE_CLIENT_ID=<client id>.apps.googleusercontent.com
 OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET=<secret>
+OAUTH2_GOOGLE_ALLOWED_DOMAIN=example.com   # only verified accounts of this Workspace domain
 
 # Optional
 ALLURE_SERVER_BASE_URL=https://reports.example.com   # absolute links in generated reports
@@ -290,8 +291,9 @@ ALLURE_SERVER_BASE_URL=https://reports.example.com   # absolute links in generat
   has a public address, set `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` to a regular expression for its address.
 - With OAuth2 on, every page needs a login (`APP_SECURITY_REQUIRE_LOGIN`, default: the value of
   `APP_SECURITY_ENABLE_OAUTH2`). A browser without a login goes to Google. Set it to `false` to keep the guest pages.
-- Any Google account that completes the login gets the non-admin surface (upload, delete, API). Use an
-  "Internal" OAuth consent screen (Google Workspace) to limit the login to your organisation.
+- Set `OAUTH2_GOOGLE_ALLOWED_DOMAIN=<your Workspace domain>`: only verified accounts of that domain can sign in.
+  Without it, any Google account that completes the login gets the non-admin surface (upload, delete, API). An
+  "Internal" OAuth consent screen (Google Workspace) also limits the login to your organisation.
 - The same variables work in the JVM images and in the native image (`Dockerfile.native`). The application
   has no Spring profiles: the OAuth2 beans always exist and read these variables when the server starts.
 
@@ -395,12 +397,12 @@ below. There is no Spring profile, so it works in the JVM images and in the nati
 |---|---|---|---|---|
 | `app.security.oauth2.google.client-id` | `OAUTH2_GOOGLE_ALLURE_CLIENT_ID` | string | empty | Google OAuth2 client id. Required when `app.security.enable-oauth2` is `true`: the start fails without it |
 | `app.security.oauth2.google.client-secret` | `OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET` | string | empty | Google OAuth2 client secret. Required when OAuth2 login is enabled |
+| `app.security.oauth2.google.allowed-domain` | `OAUTH2_GOOGLE_ALLOWED_DOMAIN` | string | empty | Google Workspace domain that may sign in, for example `example.com` (the `hd` claim of the ID token). Empty: any Google account. The email must always be verified |
 
 When OAuth2 login is enabled and `APP_SECURITY_REQUIRE_API_AUTH` is not set, the first start seeds
-`app.security.require-api-auth: true`. OAuth2 login has no user service, allowlist or
-provisioning: any account that completes login at the configured provider is treated as a
-signed-in non-guest user and gets the full non-admin surface. Admin pages stay restricted to admin
-users. Restrict the provider or its app registration to the audience you intend to grant access to.
+`app.security.require-api-auth: true`. OAuth2 login has no user
+provisioning: every Google account that may sign in (a verified email, of `OAUTH2_GOOGLE_ALLOWED_DOMAIN` when it is
+set) is a signed-in non-guest user and gets the full non-admin surface. Admin pages stay restricted to admin users.
 
 ### Logging
 

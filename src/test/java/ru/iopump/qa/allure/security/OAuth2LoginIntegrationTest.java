@@ -8,6 +8,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -34,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "app.security.enable-oauth2=true",
     "app.security.oauth2.google.client-id=test-client-id",
     "app.security.oauth2.google.client-secret=test-client-secret",
+    "app.security.oauth2.google.allowed-domain=example.com",
     "basic.auth.enable=false",
     // Not the default admin/admin, so the first login is not forced to change the password.
     "basic.auth.password=" + OAuth2LoginIntegrationTest.ADMIN_PASSWORD,
@@ -46,6 +50,9 @@ class OAuth2LoginIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService;
 
     @LocalServerPort
     private int serverPort;
@@ -64,6 +71,12 @@ class OAuth2LoginIntegrationTest {
             .startsWith("https://accounts.google.com/")
             .contains("client_id=test-client-id")
             .contains("redirect_uri=http://localhost/login/oauth2/code/google");
+    }
+
+    @Test
+    @DisplayName("should give oauth2Login the user service that checks the allowed domain")
+    void domainCheckingUserService() {
+        assertThat(oidcUserService).isInstanceOf(GoogleDomainOidcUserService.class);
     }
 
     @Test

@@ -7,6 +7,9 @@ import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import ru.iopump.qa.allure.properties.AppSecurityProperties;
 import ru.iopump.qa.allure.properties.GoogleOAuth2Properties;
 
@@ -47,6 +50,19 @@ public class OAuth2LoginConfiguration {
             .clientId(google.clientId())
             .clientSecret(google.clientSecret())
             .build());
+    }
+
+    /**
+     * Unconditional for the same reason as the repository: the bean definition is fixed at build time, the
+     * allowed domain is read at start time. It is used only when OAuth2 login is on.
+     */
+    @Bean
+    public OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService(GoogleOAuth2Properties google) {
+        if (!isBlank(google.allowedDomain())) {
+            log.info("[ALLURE SERVER SECURITY] OAuth2 login is limited to the Google domain '{}'",
+                google.allowedDomain().trim());
+        }
+        return new GoogleDomainOidcUserService(google.allowedDomain());
     }
 
     private static boolean isBlank(String value) {

@@ -18,7 +18,7 @@ class OAuth2LoginConfigurationTest {
     @DisplayName("should give an empty repository when OAuth2 login is off, also without credentials")
     void disabled() {
         final ClientRegistrationRepository repository = configuration.clientRegistrationRepository(
-            new AppSecurityProperties(null, false, null), new GoogleOAuth2Properties("", ""));
+            new AppSecurityProperties(null, false, null), new GoogleOAuth2Properties("", "", null));
 
         assertThat(repository.findByRegistrationId("google")).isNull();
         assertThat((Iterable<?>) repository).isEmpty();
@@ -28,7 +28,7 @@ class OAuth2LoginConfigurationTest {
     @DisplayName("should give the Google registration with the credentials when OAuth2 login is on")
     void enabled() {
         final ClientRegistrationRepository repository = configuration.clientRegistrationRepository(
-            new AppSecurityProperties(null, true, null), new GoogleOAuth2Properties("id-1", "secret-1"));
+            new AppSecurityProperties(null, true, null), new GoogleOAuth2Properties("id-1", "secret-1", null));
 
         final ClientRegistration google = repository.findByRegistrationId("google");
         assertThat(google.getClientId()).isEqualTo("id-1");
@@ -44,11 +44,11 @@ class OAuth2LoginConfigurationTest {
     void enabledWithoutCredentials() {
         final AppSecurityProperties on = new AppSecurityProperties(null, true, null);
 
-        assertThatThrownBy(() -> configuration.clientRegistrationRepository(on, new GoogleOAuth2Properties("id-1", " ")))
+        assertThatThrownBy(() -> configuration.clientRegistrationRepository(on, new GoogleOAuth2Properties("id-1", " ", null)))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET")
             .hasMessageNotContaining("id-1");
-        assertThatThrownBy(() -> configuration.clientRegistrationRepository(on, new GoogleOAuth2Properties(null, "s")))
+        assertThatThrownBy(() -> configuration.clientRegistrationRepository(on, new GoogleOAuth2Properties(null, "s", null)))
             .isInstanceOf(IllegalStateException.class);
     }
 
@@ -72,7 +72,7 @@ class OAuth2LoginConfigurationTest {
     @Test
     @DisplayName("should not print the credentials in toString")
     void noSecretInToString() {
-        assertThat(new GoogleOAuth2Properties("id-1", "secret-1").toString())
+        assertThat(new GoogleOAuth2Properties("id-1", "secret-1", null).toString())
             .doesNotContain("id-1").doesNotContain("secret-1");
     }
 }

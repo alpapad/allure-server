@@ -90,6 +90,7 @@ services:
       # APP_SECURITY_REQUIRE_LOGIN: 'true'          # default: the value of APP_SECURITY_ENABLE_OAUTH2; false keeps the guest pages
       # OAUTH2_GOOGLE_ALLURE_CLIENT_ID: your-google-client-id
       # OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET: your-google-client-secret
+      # OAUTH2_GOOGLE_ALLOWED_DOMAIN: example.com    # only verified accounts of this Workspace domain; empty = any Google account
       # Google redirect URI to register: https://<your host>/login/oauth2/code/google
       # Behind a TLS proxy the server reads X-Forwarded-Proto/-Host (server.forward-headers-strategy: native,
       # trusted from private addresses only). Any Google account that can sign in gets the non-admin surface:

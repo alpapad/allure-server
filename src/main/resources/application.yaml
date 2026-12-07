@@ -114,6 +114,9 @@ app:
       google:
         client-id: ${OAUTH2_GOOGLE_ALLURE_CLIENT_ID:}
         client-secret: ${OAUTH2_GOOGLE_ALLURE_CLIENT_SECRET:}
+        # Google Workspace domain that may sign in (hd claim), for example example.com. Empty: any Google account
+        # with a verified email.
+        allowed-domain: ${OAUTH2_GOOGLE_ALLOWED_DOMAIN:}
 
 ### App Configuration
 springdoc:
