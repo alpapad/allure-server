@@ -75,3 +75,6 @@ CA.pem
 
 # brewcode:semble
 .claude/semble/
+
+# Node packages of the report web app (allure-generator, see FORK.md)
+/allure-generator/node_modules

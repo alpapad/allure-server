@@ -16,7 +16,7 @@ keeps its licence header. A file that we change has the line "Modified by allure
 
 | Change | Detail |
 | --- | --- |
-| No Node build | The web assets `app.js`, `app.js.LICENSE.txt`, `styles.css` and `favicon.ico` are copied from `allure-generator-2.39.0.jar` (Maven Central). They are equal byte for byte to the files in that jar. The `javascript` sources, `package.json` and `webpack` files are not copied. |
+| Web app sources | The sources of the report web app are copied from the tag: `src/main/javascript`, `webpack/`, `package.json`, `package-lock.json`, `babel.config.js`, `.eslintrc.js`, `.eslintignore`, `.prettierrc` and `.gitignore`. The built files `app.js`, `app.js.LICENSE.txt`, `styles.css` and `favicon.ico` are committed in `src/main/resources`, so the normal build, the Docker builds and CI do not need Node. The task `./gradlew :allure-generator:buildWeb` runs `npm ci --ignore-scripts` and `npm run build` and copies the result into `src/main/resources`. Without changes, the sources give files that are equal byte for byte to the files in `allure-generator-2.39.0.jar` (checked with Node 22.23.1 and npm 10). After a change of the web sources, run `buildWeb` and commit the sources and the built files together. A changed web source file gets the line "Modified by allure-server" in a comment at the top. |
 | `allure-version.txt` | It has `2.39.0` in place of `#project.version#`. The upstream build replaces the token, and our build does not. The file is equal to the file in the 2.39.0 jar. |
 | Build | Gradle Groovy DSL, the Java 25 toolchain of the root project and `io.freefair.lombok`. No `release 8`. No Checkstyle, Spotless, SpotBugs, PMD or `node` plugin. No publishing. The `httpclient` dependency is removed (only the GA plugin used it). Library versions are in `gradle/dependencies.gradle`. |
 | Plugin sources | The Java sources of the plugins `behaviors`, `packages`, `junit-xml`, `xunit-xml`, `trx`, `xctest`, `jira` and `xray`, and of `allure-jira-commons`, are in `plugins/`. `build.gradle` compiles them into this project. The Java package names are as in upstream. There is no distribution zip. |
@@ -37,8 +37,8 @@ keeps its licence header. A file that we change has the line "Modified by allure
 
 ## Not copied
 
-Upstream tests, `allure-commandline`, the tests of `allure-jira-commons`, the E2E tests, the `javascript`
-sources, and the plugins that the server does not use.
+Upstream tests, `allure-commandline`, the tests of `allure-jira-commons`, the E2E tests of the web app (`tests`,
+`test-data`, `scripts`, `playwright.config.mts`, `tsconfig.e2e.json`), and the plugins that the server does not use.
 
 ## Test
 

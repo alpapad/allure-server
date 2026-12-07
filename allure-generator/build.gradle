@@ -70,3 +70,35 @@ dependencies {
     // Plugin source: xctest.
     implementation "xmlwise:xmlwise:$xmlwiseVersion"
 }
+
+// The report web app (app.js, styles.css) is built from src/main/javascript with Node and npm, and the result is
+// committed in src/main/resources. The normal build, the Docker builds and CI do not need Node. After a change of
+// the web sources, run './gradlew :allure-generator:buildWeb' and commit the changed files. See FORK.md.
+def npmCi = tasks.register('npmCi', Exec) {
+    group = 'web'
+    description = 'Installs the npm packages of the report web app (npm ci).'
+    workingDir = projectDir
+    commandLine 'npm', 'ci', '--no-audit', '--no-fund', '--ignore-scripts'
+}
+
+def npmBuild = tasks.register('npmBuild', Exec) {
+    group = 'web'
+    description = 'Builds the report web app into build/www (npm run build).'
+    dependsOn npmCi
+    workingDir = projectDir
+    commandLine 'npm', 'run', 'build'
+}
+
+tasks.register('buildWeb') {
+    group = 'web'
+    description = 'Builds the report web app and copies app.js and styles.css into src/main/resources.'
+    dependsOn npmBuild
+    doLast {
+        project.copy {
+            from(layout.buildDirectory.dir('www')) {
+                include 'app.js', 'app.js.LICENSE.txt', 'styles.css', 'favicon.ico'
+            }
+            into 'src/main/resources'
+        }
+    }
+}

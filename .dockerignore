@@ -11,3 +11,4 @@ build/
 .classpath
 .project
 data/
+**/node_modules/
