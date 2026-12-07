@@ -3,45 +3,48 @@
 @tailwind utilities;
 
 /* =========================================================================
-   Design tokens — BrewPage v5 language (dark default, light opt-in).
-   Values are RGB channel triples so Tailwind's `rgb(var(--x) / <alpha>)`
-   utilities can derive any opacity.
+   Design tokens — Monnett brand, as monnett-admin draws it
+   (monnett-admin app/assets/css/main.css, from the mobile app's design system).
+   Dark default, light opt-in. Values are RGB channel triples so Tailwind's
+   `rgb(var(--x) / <alpha>)` utilities can derive any opacity.
+   Roles follow monnett-admin: --primary is the ink "interactivePrimary"
+   (white on dark, ink800 on light). Brand red (--brand, red500 #FF384F, the
+   logo mark colour) is an accent only and stays off ordinary actions, so a
+   primary button never reads as Delete.
    ========================================================================= */
 :root {
-  --bg: 20 20 20;               /* #141414 */
-  --bg-elevated: 10 10 10;      /* #0a0a0a */
-  --card: 28 26 20;             /* #1C1A14 */
-  --surface: 39 35 24;          /* #272318 */
-  --border: 140 112 57;         /* #8C7039 */
-  --border-subtle: 39 35 24;    /* #272318 */
-  --primary: 235 187 64;        /* #EBBB40 */
-  --primary-hi: 250 233 111;    /* #FAE96F */
-  --text: 214 211 209;          /* #D6D3D1 */
-  --text-muted: 154 149 142;    /* rgba(214,211,209,0.6) flattened */
-  --success: 100 156 103;       /* #649c67 */
-  --warning: 223 141 3;         /* #DF8D03 */
-  --error: 207 102 121;         /* #cf6679 */
+  --bg: 8 8 8;                  /* #080808 appBackground */
+  --bg-elevated: 18 18 18;      /* #121212 ink950 */
+  --card: 33 30 30;             /* #211E1E ink900, surfaceCard */
+  --surface: 42 44 44;          /* #2A2C2C ink800, surfaceSunken */
+  --border: 78 75 75;           /* #4E4B4B ink700, borderSubtle */
+  --border-subtle: 42 44 44;    /* #2A2C2C ink800 */
+  --primary: 255 255 255;       /* #FFFFFF interactivePrimary */
+  --primary-hi: 204 204 204;    /* #CCCCCC grey300, hover */
+  --brand: 255 56 79;           /* #FF384F red500, accentBrand */
+  --text: 232 230 225;          /* #E8E6E1 cream100 */
+  --text-muted: 166 166 166;    /* #A6A6A6 grey400 */
+  --success: 52 199 89;         /* #34C759 feedbackSuccess */
+  --warning: 255 149 0;         /* #FF9500 feedbackWarning */
+  --error: 244 66 54;           /* #F44236 feedbackDanger */
 }
 
-/* Light theme — values ported from brewpage-app frontend/src/css/tokens.css.
-   Gold #EBBB40 is unreadable on white, so --primary becomes the warm orange
-   accent (#C65029) exactly as in brewpage; the LOGO stays literal gold inside
-   the SVG assets and never follows --primary. --warning/--error inherit their
-   dark values (brewpage minimal-switch policy: no light override). --success
-   takes brewpage's deeper-green light override (#2E7D33) because it doubles as
-   small text (wordmark "QA", toasts). */
+/* Light theme — the monnett-admin light values (paper and ink ramps). */
 [data-theme="light"] {
-  --bg: 250 250 249;            /* #FAFAF9 */
-  --bg-elevated: 255 255 255;   /* #FFFFFF */
-  --card: 255 255 255;          /* #FFFFFF */
-  --surface: 245 243 238;       /* #F5F3EE */
-  --border: 212 197 169;        /* #D4C5A9 */
-  --border-subtle: 231 229 228; /* #E7E5E4 */
-  --primary: 198 80 41;         /* #C65029 — readable-on-white brand accent */
-  --primary-hi: 181 67 30;      /* #B5431E — headings / hover / extra contrast */
-  --text: 28 26 20;             /* #1C1A14 */
-  --text-muted: 82 78 70;       /* rgba(28,26,20,0.72) flattened */
-  --success: 46 125 51;         /* #2E7D33 */
+  --bg: 242 239 234;            /* #F2EFEA paper100, surfaceBase */
+  --bg-elevated: 250 247 243;   /* #FAF7F3 paper50 */
+  --card: 250 247 243;          /* #FAF7F3 paper50, surfaceCard */
+  --surface: 232 230 225;       /* #E8E6E1 cream100, surfaceBaseElevated */
+  --border: 204 204 204;        /* #CCCCCC grey300, borderSubtle */
+  --border-subtle: 228 228 225; /* #E4E4E1 paper200 */
+  --primary: 42 44 44;          /* #2A2C2C ink800, interactivePrimary */
+  --primary-hi: 18 18 18;       /* #121212 ink950, hover */
+  --brand: 255 56 79;           /* #FF384F red500, accentBrand */
+  --text: 23 23 26;             /* #17171A ink1000 */
+  --text-muted: 86 86 86;       /* #565656 grey600, textSecondaryStrong */
+  --success: 32 146 0;          /* #209200 green700 */
+  --warning: 242 149 0;         /* #F29500 orange500 */
+  --error: 244 66 54;           /* #F44236 red600 */
 }
 
 html {

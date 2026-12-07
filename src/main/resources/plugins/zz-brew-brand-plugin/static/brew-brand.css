@@ -1,8 +1,7 @@
 /* Brew.QA branding — overrides Allure sidebar brand only. Do not change Allure palette/layout. */
 :root {
-  /* Wordmark accent colors only — the badge mark itself is favicon.svg. */
-  --brew-gold: #EBBB40;
-  --brew-green: #649c67;
+  /* Wordmark accent colour only (Monnett brand red, red500) — the badge mark itself is favicon.svg. */
+  --brew-accent: #FF384F;
 }
 
 /* Hide original Allure brand text/logo */
@@ -30,13 +29,14 @@
      inheritance from .side-nav__brand. Allure's sidebar is always dark. */
   color: #fff !important;
 }
-/* Badge is an <img> of the report-local favicon.svg (canonical mark): the SVG
-   carries gold, glyph and corner radius itself — CSS only sizes the box. */
+/* Badge is an <img> of the report-local favicon.svg (the Monnett logo mark).
+   Round like the avatar in monnett-admin. */
 .side-nav__brand .brew-brand-badge {
   display: block;
   width: 28px;
   height: 28px;
   flex: 0 0 28px;
+  border-radius: 50%;
 }
 .side-nav__brand .brew-brand-word {
   font-weight: 600;
@@ -45,8 +45,8 @@
   letter-spacing: -0.01em;
   color: inherit;
 }
-.side-nav__brand .brew-brand-word .brew-dot { color: var(--brew-gold); }
-.side-nav__brand .brew-brand-word .brew-qa  { color: var(--brew-green); }
+.side-nav__brand .brew-brand-word .brew-dot { color: var(--brew-accent); }
+.side-nav__brand .brew-brand-word .brew-qa  { color: var(--brew-accent); }
 
 /* Collapsed sidebar — hide wordmark, keep badge */
 .side-nav_collapsed .side-nav__brand .brew-brand-word { display: none !important; }

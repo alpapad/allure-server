@@ -47,9 +47,9 @@
     <header class="sticky top-0 z-40 border-b border-border-subtle bg-bg-elevated/95 backdrop-blur">
       <div class="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex gap-4 items-center">
         <a href="/" class="flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-primary rounded">
-          <%-- Canonical theme-invariant mark: the SVG carries its own gold, glyph and radius. --%>
-          <img src="/icon.svg" alt="" aria-hidden="true" class="h-9 w-9">
-          <span class="font-semibold text-base tracking-tight text-text">Brew<span class="text-primary">.</span><span class="text-success">QA</span></span>
+          <%-- Monnett logo mark, round like the avatar in monnett-admin. The SVG carries its own colours. --%>
+          <img src="/icon.svg" alt="" aria-hidden="true" class="h-9 w-9 rounded-full">
+          <span class="font-semibold text-base tracking-tight text-text">Brew<span class="text-brand">.</span><span class="text-brand">QA</span></span>
         </a>
         <span class="mx-1 h-5 w-px bg-border-subtle" aria-hidden="true"></span>
         <nav class="flex gap-1 text-sm" aria-label="Primary">
@@ -97,7 +97,7 @@
     <footer class="mt-auto border-t border-border-subtle bg-bg-elevated">
       <div class="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-sm text-text-muted">
         <div class="flex items-center gap-2">
-          <span class="font-semibold text-text">Brew<span class="text-primary">.</span><span class="text-success">QA</span></span>
+          <span class="font-semibold text-text">Brew<span class="text-brand">.</span><span class="text-brand">QA</span></span>
           <span class="text-border">·</span>
           <span>© 2026</span>
         </div>
