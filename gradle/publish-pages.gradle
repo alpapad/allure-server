@@ -1,0 +1,42 @@
+// Publishes a subproject to the public Maven repository on GitHub Pages:
+//   https://alpapad.github.io/allure-server/maven
+// The workflow .github/workflows/publish-maven.yml checks out the gh-pages branch, runs
+//   ./gradlew publishAllPublicationsToPagesRepository -PpagesRepo=<gh-pages checkout>/maven
+// and pushes the branch. Gradle merges the maven-metadata.xml files of the versions that are already there.
+// Without -PpagesRepo, the files go to build/pages-repo (to look at them locally).
+apply plugin: 'maven-publish'
+
+group = 'io.github.alpapad'
+// git describe gives "v3.0.1-37-gf6bc035"; a Maven version has no "v".
+version = rootProject.version.toString().replaceFirst(/^v/, '')
+
+java {
+    withSourcesJar()
+}
+
+publishing {
+    repositories {
+        maven {
+            name = 'pages'
+            url = providers.gradleProperty('pagesRepo')
+                .map { file(it).toURI() }
+                .orElse(layout.buildDirectory.dir('pages-repo').map { it.asFile.toURI() })
+                .get()
+        }
+    }
+    publications.withType(MavenPublication).configureEach {
+        pom {
+            url = 'https://github.com/alpapad/allure-server'
+            licenses {
+                license {
+                    name = 'The Apache License, Version 2.0'
+                    url = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+                }
+            }
+            scm {
+                url = 'https://github.com/alpapad/allure-server'
+                connection = 'scm:git:https://github.com/alpapad/allure-server.git'
+            }
+        }
+    }
+}

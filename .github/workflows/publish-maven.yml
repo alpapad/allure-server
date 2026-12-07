@@ -1,0 +1,133 @@
+name: Publish Maven (GitHub Pages)
+
+# Publishes the Gradle plugin (io.github.alpapad.allure-server) and the client jar
+# (io.github.alpapad:allure-server-junit) to a public Maven repository on GitHub Pages:
+#
+#   https://<owner>.github.io/<repository>/maven
+#
+# Anybody can read it: no account and no token. The files are kept in the gh-pages branch, under maven/.
+# Each run adds one version and keeps the earlier ones; Gradle merges the maven-metadata.xml files.
+#
+# Version: the git tag without "v" (v3.1.0 -> 3.1.0); on a branch, `git describe` (3.0.1-37-gf6bc035).
+#
+# Once only: Settings -> Pages -> Build and deployment -> Source "Deploy from a branch", branch gh-pages, folder /.
+
+on:
+  push:
+    branches:
+      - spring-boot-4
+      - incremental-runs
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time: two runs must not push to gh-pages together.
+concurrency:
+  group: publish-maven
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # push to the gh-pages branch
+    steps:
+      - name: Checkout (with tags, for git describe)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
+      - name: Version
+        id: version
+        run: |
+          VERSION="$(git describe --tags --always)"
+          VERSION="${VERSION#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Version: ${VERSION}"
+
+      - name: Check out the gh-pages branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+            git fetch --no-tags origin gh-pages
+            git worktree add -B gh-pages pages origin/gh-pages
+          else
+            git worktree add --orphan -b gh-pages pages
+          fi
+
+      - name: Publish into the gh-pages checkout
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./gradlew --stacktrace \
+            -Pversion="${VERSION}" -PpagesRepo="${GITHUB_WORKSPACE}/pages/maven" \
+            :allure-server-junit:publishAllPublicationsToPagesRepository \
+            :allure-server-gradle-plugin:publishAllPublicationsToPagesRepository
+
+      - name: Write the index page
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REPO_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/maven
+        run: |
+          touch pages/.nojekyll
+          cat > pages/index.html <<EOF
+          <!DOCTYPE html>
+          <html lang="en"><head><meta charset="utf-8"><title>Allure Server Maven repository</title></head>
+          <body style="font-family: system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; line-height: 1.5">
+          <h1>Allure Server Maven repository</h1>
+          <p>Newest version: <code>${VERSION}</code></p>
+          <p>settings.gradle:</p>
+          <pre>pluginManagement {
+              repositories {
+                  maven { url = uri('${REPO_URL}') }
+                  gradlePluginPortal()
+              }
+          }</pre>
+          <p>build.gradle:</p>
+          <pre>plugins {
+              id 'io.github.alpapad.allure-server' version '${VERSION}'
+          }
+          repositories {
+              mavenCentral()
+              maven { url = uri('${REPO_URL}') }
+          }</pre>
+          </body></html>
+          EOF
+
+      - name: Push the gh-pages branch
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        working-directory: pages
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to publish"
+            exit 0
+          fi
+          git commit -q -m "Publish ${VERSION}"
+          git push origin gh-pages
+
+      - name: Summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REPO_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/maven
+        run: |
+          {
+            echo "### Maven ${VERSION}"
+            echo "- Repository: ${REPO_URL}"
+            echo "- Plugin: \`io.github.alpapad.allure-server\` version \`${VERSION}\`"
+            echo "- Client: \`io.github.alpapad:allure-server-junit:${VERSION}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

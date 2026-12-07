@@ -4,6 +4,9 @@ plugins {
 
 description = 'Gradle plugin: connects a CI build to a run of Allure Server'
 
+// The plugin and its marker are published with the client jar (the plugin adds the client to the tests).
+apply from: rootProject.file('gradle/publish-pages.gradle')
+
 repositories {
     mavenCentral()
 }
@@ -42,7 +45,8 @@ dependencies {
 
 // The plugin reads its own version for the default notation of the client jar.
 tasks.named('processResources') {
-    def pluginVersion = rootProject.version.toString()
+    // The version of this project, without the "v" of the git tag: the client jar is published with it.
+    def pluginVersion = project.version.toString()
     inputs.property('pluginVersion', pluginVersion)
     filesMatching('allure-server-plugin.properties') {
         expand(version: pluginVersion)

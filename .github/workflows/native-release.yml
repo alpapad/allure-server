@@ -3,6 +3,7 @@ name: Native Release
 # Builds the GraalVM native image (Dockerfile.native) for linux/amd64 and linux/arm64 and publishes it.
 #
 # Triggers:
+#   - a push to spring-boot-4 or incremental-runs -> images <git describe>-native, native-<branch> and native
 #   - a tag native-vX.Y.Z  -> images X.Y.Z-native and native, plus a GitHub Release with the two binaries
 #   - workflow_dispatch     -> images <version>-native (and native when "latest" is checked); no GitHub Release
 # The native tag prefix keeps this workflow apart from release.yml, which reacts to vX.Y.Z tags.
@@ -18,6 +19,9 @@ name: Native Release
 
 on:
   push:
+    branches:
+      - spring-boot-4
+      - incremental-runs
     tags:
       - 'native-v*.*.*'
   workflow_dispatch:
@@ -33,9 +37,10 @@ on:
 
 permissions: {}
 
+# A newer push to the same branch cancels the older build; a tag build is never cancelled.
 concurrency:
   group: native-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref_type == 'branch' && github.event_name == 'push' }}
 
 env:
   GHCR_IMAGE: ghcr.io/${{ github.repository_owner }}/allure-server
@@ -62,8 +67,10 @@ jobs:
       HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
       DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE != '' && vars.DOCKERHUB_IMAGE || format('{0}/allure-server', secrets.DOCKERHUB_USERNAME) }}
     steps:
-      - name: Checkout
+      - name: Checkout (with tags, for git describe)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
 
       - name: Version
         id: version
@@ -74,6 +81,9 @@ jobs:
             VERSION="${GITHUB_REF_NAME#native-v}"
           elif [ -n "${INPUT_VERSION}" ]; then
             VERSION="${INPUT_VERSION}"
+          elif [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            VERSION="$(git describe --tags --always)"
+            VERSION="${VERSION#v}"
           else
             VERSION="$(git rev-parse --short HEAD)"
           fi
@@ -172,7 +182,8 @@ jobs:
       HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
       DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE != '' && vars.DOCKERHUB_IMAGE || format('{0}/allure-server', secrets.DOCKERHUB_USERNAME) }}
       VERSION: ${{ needs.build.outputs.version }}
-      LATEST: ${{ github.ref_type == 'tag' || inputs.latest }}
+      LATEST: ${{ github.ref_type == 'tag' || github.event_name == 'push' || inputs.latest }}
+      BRANCH_TAG: ${{ github.ref_type == 'branch' && github.event_name == 'push' && format('native-{0}', github.ref_name) || '' }}
     steps:
       - name: Download the digests
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -205,6 +216,7 @@ jobs:
             local image="$1"
             local tags=(-t "${image}:${VERSION}-native")
             if [ "${LATEST}" = "true" ]; then tags+=(-t "${image}:native"); fi
+            if [ -n "${BRANCH_TAG}" ]; then tags+=(-t "${image}:${BRANCH_TAG}"); fi
             # shellcheck disable=SC2046  # one argument for each digest is intended
             docker buildx imagetools create "${tags[@]}" $(printf "${image}@sha256:%s " *)
             docker buildx imagetools inspect "${image}:${VERSION}-native"
@@ -219,6 +231,7 @@ jobs:
             echo "- \`${GHCR_IMAGE}:${VERSION}-native\`"
             if [ "${HAS_DOCKERHUB}" = "true" ]; then echo "- \`docker.io/${DOCKERHUB_IMAGE}:${VERSION}-native\`"; else echo "- Docker Hub skipped (no DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secret)"; fi
             if [ "${LATEST}" = "true" ]; then echo "- the \`native\` tag points to this build"; fi
+            if [ -n "${BRANCH_TAG}" ]; then echo "- the \`${BRANCH_TAG}\` tag points to this build"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
@@ -247,7 +260,7 @@ jobs:
 
             The archives hold the native binary and its shared libraries for glibc Linux (built on Oracle Linux 9,
             tested on Debian trixie). Start with `./allure-server`; data goes to `./allure` under the working folder.
-            Limits of the native build: the `oauth` profile is fixed at build time, and Allure plugins with Java
-            classes or `/ext` jars cannot be added at run time.
+            Limit of the native build: Allure plugins with Java classes or `/ext` jars cannot be added at run time.
+            The Google login is set at run time (APP_SECURITY_ENABLE_OAUTH2 and the OAUTH2_GOOGLE_* variables).
           files: dist/*
           fail_on_unmatched_files: true

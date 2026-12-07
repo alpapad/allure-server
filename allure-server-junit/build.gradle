@@ -4,6 +4,8 @@ plugins {
 
 description = 'Allure Server client: pushes Allure results to a run of the server while the tests run'
 
+apply from: rootProject.file('gradle/publish-pages.gradle')
+
 repositories {
     mavenCentral()
 }
@@ -47,4 +49,16 @@ dependencies {
 
 test {
     useJUnitPlatform()
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            pom {
+                name = 'Allure Server client'
+                description = project.description
+            }
+        }
+    }
 }

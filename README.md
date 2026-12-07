@@ -58,6 +58,15 @@ Images are also published to GitHub Container Registry (GHCR) at
 tag) are pushed by the release workflow, and a separate image is built and pushed
 for every branch push.
 
+The native image (GraalVM, `Dockerfile.native`, linux/amd64 and linux/arm64) of this fork is at
+`ghcr.io/alpapad/allure-server`. The workflow `native-release.yml` builds it on each push to `spring-boot-4` and
+`incremental-runs`, with the tags `<git describe>-native` (for example `3.0.1-37-gf6bc035-native`),
+`native-<branch>` and `native`. A `native-vX.Y.Z` tag gives `X.Y.Z-native` and a GitHub Release with the binaries.
+
+```shell
+docker run -p 8080:8080 ghcr.io/alpapad/allure-server:native
+```
+
 ### Kubernetes
 
 Use the Helm chart in **[.helm/allure-server/](https://github.com/kochetkov-ma/allure-server/blob/master/.helm/allure-server/README.md)**:
@@ -316,18 +325,40 @@ curl -X POST "http://localhost:8080/api/run/$RUN_ID/complete?waitSeconds=120" -H
 #### Client jar `allure-server-junit`
 
 The jar registers Allure listeners and pushes each result file while the tests run. It never fails a test.
-The jar is not published yet. Build it with `./gradlew :allure-server-junit:jar`. The settings are in
+The jar is `io.github.alpapad:allure-server-junit` in the public Maven repository of this project (see the next
+section). You can also build it with `./gradlew :allure-server-junit:jar`. The settings are in
 [allure-server-junit/README.md](allure-server-junit/README.md).
 
 #### Gradle plugin
 
-The plugin id is `io.github.alpapad.allure-server`. The plugin is not published yet. The client jar
-`io.github.alpapad:allure-server-junit` is not published yet either, so with the default settings the plugin cannot
-resolve it. Set `addClient = false` and add the jar yourself, or set `clientNotation` to your own coordinate.
+The plugin id is `io.github.alpapad.allure-server`. The plugin and the client jar
+`io.github.alpapad:allure-server-junit` are in a public Maven repository on GitHub Pages:
+`https://alpapad.github.io/allure-server/maven`. You need no account and no token. The workflow
+`publish-maven.yml` adds a version on each push to `spring-boot-4` and `incremental-runs` (the version is the
+`git describe` value without "v", for example `3.0.1-37-gf6bc035`) and on each `vX.Y.Z` tag. The page
+https://alpapad.github.io/allure-server/ shows the newest version.
+
+The plugin adds the client jar to the tests, so the project also needs the repository:
 
 ```groovy
+// settings.gradle
+pluginManagement {
+    repositories {
+        maven { url = uri('https://alpapad.github.io/allure-server/maven') }
+        gradlePluginPortal()
+    }
+}
+```
+
+```groovy
+// build.gradle
 plugins {
     id 'io.github.alpapad.allure-server' version '<version>'
+}
+
+repositories {
+    mavenCentral()
+    maven { url = uri('https://alpapad.github.io/allure-server/maven') }
 }
 
 allureServer {
